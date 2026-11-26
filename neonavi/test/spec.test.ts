@@ -135,3 +135,16 @@ test('a model is asked with its link’s cap and temperature unless the caller a
   await generateText({ model: withOptions(base, { tokenCap: 700 }), prompt: 'hi' })
   assert.deepEqual(seen.map((x) => x.max), [200, 200, 50, 700])
 })
+
+// MOD-60: `claude` and `codex` name the commands; bare or `:default` lets them pick the model
+test('claude and codex are links to the commands, by name only', () => {
+  assert.deepEqual(parseModelSpec('claude'), [{ where: 'remote', provider: 'claude' }])
+  assert.deepEqual(parseModelSpec('claude:default'), [{ where: 'remote', provider: 'claude' }])
+  assert.deepEqual(parseModelSpec('claude:sonnet, codex'), [
+    { where: 'remote', provider: 'claude', id: 'sonnet' },
+    { where: 'remote', provider: 'codex' },
+  ])
+  assert.deepEqual(optionsFor({ where: 'remote', provider: 'codex', id: 'gpt-6-luna' }), { model: 'gpt-6-luna', provider: 'codex' })
+  // MOD-61: no alias reaches them.
+  for (const alias of ['local', 'fast', 'best', 'remote']) assert.notEqual(parseModelSpec(alias)[0].provider, 'claude')
+})

@@ -376,6 +376,13 @@ anything else a local one. A list is the fallback chain, tried in order:
     "model": ["anthropic:claude-sonnet-5-5", "local"]
 
 Unset means `["local"]`: nothing leaves the machine until you choose a provider.
+`claude` and `codex` are the Claude Code and Codex commands, if installed, on
+your own login: a Claude or ChatGPT subscription answers with no key and no
+local model (`claude:sonnet` names a model; bare, the command picks). Their own
+tools are off; navi's tools, described in the prompt, are called back as
+`<tool_call>` blocks, so approvals work as with any model. Only a link naming
+one reaches it, never a default, and `navi serve` skips them
+(`spec/models.md` MOD-60 to MOD-64, SRV-11).
 Each link resolves the backend it names or fails so the next is tried, and if
 none resolve navi says so and exits 1. There is no keyless tier.
 
@@ -433,7 +440,9 @@ repo to `~/.local/share/neoai` first. `--uninstall` removes only what it made.
 It finishes with `navi setup --check`.
 
 `navi setup` shows the primary and fallback models and lets you change
-either, from Providers (a key is asked for hidden, checked, then saved; a few
+either, from Claude or Codex (your Claude Code or ChatGPT login, listed when the
+command is installed; one not logged in runs its login first, SET-36 to
+SET-39), Providers (a key is asked for hidden, checked, then saved; a few
 hand-picked models in `src/providers.ts` of neorouter, then all of them), Local
 (every model on running local servers, with help getting one) or Custom (any
 OpenAI-compatible endpoint, checked by listing its models). `--check` only

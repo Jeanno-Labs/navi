@@ -5,6 +5,9 @@ import { generateText } from 'ai'
 import {
   auto,
   checkKey,
+  CLIS,
+  cliById,
+  cliStatus,
   configDir,
   customEndpoints,
   envFor,
@@ -60,6 +63,8 @@ export interface CoreDeps {
   fetchModels: (server: { backend: string; baseURL: string; auth?: string }, signal?: AbortSignal) => Promise<Listing>
   /** Asks the model a one-line question and returns the reply (SET-11). */
   ask: (options: Chosen['options'], signal?: AbortSignal) => Promise<string>
+  /** Whether `claude` or `codex` is on PATH and logged in (SET-36); none is, when left out. */
+  cliStatus?: (id: string) => Promise<{ installed: boolean; loggedIn: boolean }>
 }
 
 /** The model that answers now. */
@@ -117,6 +122,17 @@ export interface ProviderRow {
   env: string
   /** Where the key comes from, or null when there is none (SET-19). */
   key: 'env' | 'saved' | null
+}
+
+/** `claude` or `codex`, on PATH, as a pick (SET-36). */
+export interface SubscriptionRow extends Choice {
+  value: string
+  id: string
+  /** The product: "Claude Code". */
+  name: string
+  loggedIn: boolean
+  /** What logs it in, run in the terminal (SET-38). */
+  loginCommand: string[]
 }
 
 export interface CustomRow {
@@ -177,7 +193,7 @@ export function setSlotIn(parts: string[], slot: Slot, value: string | null, cus
   return next
 }
 
-export const nameOf = (provider: string) => providerById(provider)?.name ?? provider
+export const nameOf = (provider: string) => providerById(provider)?.name ?? cliById(provider)?.name ?? provider
 
 /**
  * A resolved model in words, model first (SET-25): a local model by its id
@@ -187,6 +203,8 @@ export const nameOf = (provider: string) => providerById(provider)?.name ?? prov
 export function modelLabel(chosen: { backend: string; modelId: string; local: boolean; entry?: Entry }): string {
   // A custom endpoint on this computer is still named (MOD-20).
   const runtime = chosen.local && chosen.entry?.where !== 'remote'
+  const cli = cliById(chosen.backend)
+  if (cli && chosen.modelId === 'default') return `${cli.name}'s default model`
   return runtime ? chosen.modelId : `${chosen.modelId} on ${nameOf(chosen.backend)}`
 }
 
@@ -213,6 +231,7 @@ export function labelFor(part: string, custom: string[] = []): string {
 
 /** One parsed link, in words. */
 export function entryLabel(e: Entry): string {
+  if (e.where === 'remote' && !e.id && cliById(e.provider!)) return `${nameOf(e.provider!)}'s default model`
   if (e.where === 'remote') return e.id ? `${e.id} on ${nameOf(e.provider!)}` : 'any free OpenRouter model'
   if (e.id) return `${e.id} on this computer`
   return e.prefer === 'fast' ? 'any local model (fastest)' : 'the largest local model'
@@ -352,7 +371,7 @@ export function setupCore(d: CoreDeps) {
   function checkCustomName(name: string): string | null {
     const n = name.trim()
     if (!n) return 'A name is needed.'
-    if (n === 'local' || providerById(n)) return `${n} is taken by ${n === 'local' ? 'local models' : nameOf(n)}; choose another name.`
+    if (n === 'local' || providerById(n) || cliById(n)) return `${n} is taken by ${n === 'local' ? 'local models' : nameOf(n)}; choose another name.`
     if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(n)) return 'Use letters, digits, dots, dashes or underscores.'
     return null
   }
@@ -460,6 +479,26 @@ export function setupCore(d: CoreDeps) {
      */
     async recheckLocal({ signal }: Cancel = {}): Promise<Answering | null> {
       return answeringFor((await cancellable(d.resolve([{ where: 'local', prefer: 'fast' }], { launch: true }), signal)).chosen)
+    },
+
+    /**
+     * Claude and Codex, through the user's own login, for each command on
+     * PATH; one that is not is left out (SET-36). Picking one saves its bare
+     * id, so the command picks its model (SET-37).
+     */
+    async subscriptions(slot: Slot): Promise<SubscriptionRow[]> {
+      const seen = await Promise.all(CLIS.map(async (c) => ({ c, s: (await d.cliStatus?.(c.id)) ?? { installed: false, loggedIn: false } })))
+      const rows = seen.filter(({ s }) => s.installed)
+      const choices = await choicesFor(slot, rows.map(({ c }) => ({ value: c.id, label: c.brand, detail: c.login })))
+      return choices.flatMap((choice) => {
+        const { c, s } = rows.find(({ c }) => c.id === choice.value)!
+        return [{ ...choice, value: c.id, id: c.id, name: c.name, loggedIn: s.loggedIn, loginCommand: c.loginCommand }]
+      })
+    },
+
+    /** Whether a command is logged in now, after its login ran (SET-38). */
+    async loggedIn(id: string): Promise<boolean> {
+      return !!(await d.cliStatus?.(id))?.loggedIn
     },
 
     /** Saved custom endpoints (SET-22). */
@@ -668,6 +707,7 @@ export function realDeps(dir = configDir()): CoreDeps {
       return walkChain(chain, { launch })
     },
     localModels: (signal) => localModels(signal),
+    cliStatus: (id) => cliStatus(id),
     checkKey: (provider, key, signal) => checkKey(provider, key, fetch, signal),
     fetchModels: (server, signal) => fetchModels(server, fetch, signal),
     ask: async (options, signal) => {

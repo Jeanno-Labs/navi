@@ -30,7 +30,7 @@ import { lastAnswerIn, pickCopy, pickSave, suggestedCommand, toClipboard } from 
 import { wall } from './clock.ts'
 import { makeQuietNotify, needsYou, parseQuiet } from './quiet.ts'
 import { makeSchedules, nextText, parseDays, parseEvery, runMarks, whenText } from './schedules.ts'
-import { execFile } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 
 const dim = (s: string) => `\x1b[2m${s}\x1b[0m`
@@ -86,12 +86,28 @@ async function setup(argv: string[]) {
   }
   // Setup reports the backend itself; the router's own line would say it twice.
   process.env.NEOROUTER_QUIET = '1'
-  const line = makeLine({ input: process.stdin, output: process.stdout })
+  let line = makeLine({ input: process.stdin, output: process.stdout })
   try {
     const deps = realDeps({
       ask: (q) => line.ask(q),
       askSecret: (q) => line.ask(q, { secret: true }),
       print: (s) => console.log(s),
+      // SET-38: the terminal is the login's while it runs; ^C stops it, not setup.
+      run: async ([command, ...args]) => {
+        line.close()
+        const keep = () => {}
+        process.on('SIGINT', keep)
+        try {
+          return await new Promise<number>((resolve) => {
+            const child = spawn(command, args, { stdio: 'inherit' })
+            child.on('error', () => resolve(1))
+            child.on('exit', (code) => resolve(code ?? 1))
+          })
+        } finally {
+          process.off('SIGINT', keep)
+          line = makeLine({ input: process.stdin, output: process.stdout })
+        }
+      },
     })
     // Nobody at a pipe to answer the questions, so only report (SET-3).
     return await runSetup(deps, { check: check.value !== undefined || process.stdin.isTTY !== true })

@@ -6,7 +6,7 @@ import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { promisify } from 'node:util'
 import type { ReadableStream as WebStream } from 'node:stream/web'
-import { CallError, detailOf, diagnose, PROVIDERS, readConfig, reset, route, troubleOf, type Route } from 'neorouter'
+import { CallError, cliById, detailOf, diagnose, PROVIDERS, readConfig, reset, route, troubleOf, type Route } from 'neorouter'
 import { capTokens, linkOptions, optionsFor, troubleIn, type Entry, type LinkOptions } from './spec.ts'
 import { slotName } from './setup-core.ts'
 import { timingSafeEqual } from 'node:crypto'
@@ -52,7 +52,11 @@ export function realServeDeps(log: (line: string) => void): ServeDeps {
       const config = await readConfig()
       return linkOptions(entry, config.modelOptions, Object.keys((config.custom as object | undefined) ?? {}))
     },
-    why: async (entry) => (await diagnose(optionsFor(entry))) ?? 'it did not answer',
+    why: async (entry) =>
+      // SRV-11: requests pass through as sent, and a command takes none.
+      cliById(entry.provider ?? '') && entry.where === 'remote'
+        ? `${cliById(entry.provider!)!.name} is a command, not a server navi serve can pass requests to`
+        : ((await diagnose(optionsFor(entry))) ?? 'it did not answer'),
     fetch,
     forget: reset,
     log,

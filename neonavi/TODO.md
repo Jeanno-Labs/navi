@@ -23,6 +23,13 @@ add the requirement there first.
       Terminal-Bench 2.1 without, ~80% with); `think: false` per link turns it
       off; the spinner says `thinking…`; the judge asks with it off.
       (MOD-50 to MOD-55, TL-49, HAR-16, HAR-17, SET-35, RAY-21)
+- [x] No local model and no key, but a Claude or ChatGPT subscription: `claude`
+      and `codex` run the installed command on its own login, its tools off and
+      navi's called back as `<tool_call>` blocks; setup lists them when
+      installed and runs the login when needed. (`spec/models.md` MOD-60 to
+      MOD-64, `spec/setup.md` SET-36 to SET-39, `spec/serve.md` SRV-11)
+- [ ] Raycast's setup offering Claude and Codex, and `navi usage` showing a
+      subscription's turns as such, not at list prices. (SET-36, LED-19)
 - [ ] Raycast: show reasoning a server sends apart (`reasoning_content`) when
       _Show the model's reasoning_ is on; today only `<think>` text is shown.
       (RAY-21)

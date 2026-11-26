@@ -18,7 +18,7 @@ Which model answers comes from `model` in `~/.neoai/config.json`, overridden by
   endpoint (MOD-15), e.g. `anthropic:claude-sonnet-5-5`. `local:<id>` is
   always a local model, for local ids that contain `/` (LM Studio's
   `qwen/qwen3-4b`). A bare id containing `/` is `openrouter:<id>`; any other
-  bare id is a local model.
+  bare id is a local model, but `claude` and `codex` (MOD-60).
 
 ## Providers
 
@@ -32,7 +32,7 @@ Which model answers comes from `model` in `~/.neoai/config.json`, overridden by
   `XAI_API_KEY`), then `keys.<provider>` in the config file.
 - MOD-15: A custom endpoint is any OpenAI-compatible server, saved as
   `custom.<name>: { "baseURL": "...", "key": "..." }` (the key is optional).
-  A name may not be a provider id or `local`.
+  A name may not be a provider id, `local`, `claude` or `codex`.
 - MOD-16: Local discovery only probes the standard local servers (Ollama, LM
   Studio, llama.cpp, vLLM, Jan) and launchable runtimes. Anything else, such as
   a server on another machine, is a custom endpoint.
@@ -41,6 +41,46 @@ Which model answers comes from `model` in `~/.neoai/config.json`, overridden by
   Tailscale address) keeps prompts on this computer and is described as
   local. It is still named by its endpoint name, and still waited on and
   retried like a hosted server, since it is often a busy shared one.
+
+## Claude Code and Codex
+
+- MOD-60: `claude` and `codex` name the Claude Code and Codex commands
+  installed on this computer. Each call runs the command once, on the
+  user's own login (a Claude or ChatGPT subscription), with no key:
+  `ANTHROPIC_API_KEY` and `OPENAI_API_KEY` are not passed to it, so the
+  login pays and not a key. `claude:<model>` passes the model on (`--model`,
+  e.g. `claude:sonnet`); bare, or `:default`, leaves it to the command.
+  Prompts leave this computer (REMOTE).
+- MOD-61: They are reached only by a link naming them: no alias, rung or
+  default resolves to one, and no other link falls to one, since every call
+  counts against the user's subscription.
+- MOD-62: navi stays the agent: the command runs none of its own tools and
+  edits nothing. Claude Code runs with `--tools ""`, no MCP servers, no
+  skills, `--permission-mode dontAsk` and `--safe-mode`; Codex with
+  `--sandbox read-only`, approval `never`, web search off, its tool features
+  disabled and `--ignore-user-config`; each in an empty directory of its
+  own. navi's system prompt replaces the command's, with navi's tools
+  described in it; the model calls one by ending its reply with
+  `<tool_call>{"name": …, "arguments": …}</tool_call>` blocks, which become
+  tool calls that navi runs and approves as any other. Earlier turns, their
+  calls and results go as one transcript, in tags. Streamed, text goes on
+  as it comes and a call's block never shows. Pictures go too: in the
+  message to Claude Code, as files to Codex.
+- MOD-63: Thinking the command reports apart is reasoning (MOD-52); token
+  counts are the command's, cached ones included. `think: false` asks for
+  low effort (`--effort low`, `model_reasoning_effort=low`), the least
+  either has a flag for. Neither takes a cap, a temperature or stop
+  sequences, so `maxTokens` and `tokenCap` (MOD-24, MOD-27) do not hold on
+  these links. A run is not tried again (MOD-42): each command retries by
+  itself.
+- MOD-64: A link fails to resolve when its command is not on PATH, or its
+  own check (`claude auth status`, `codex login status`) says it is not
+  logged in; the reason names the command to run. A run that fails is a
+  call's trouble (MOD-41): not logged in is `key`, saying to run
+  `claude auth login` or `codex login`; a usage or rate limit is `busy`; a
+  model the command does not serve is `gone`; others as their status says.
+  Which one answered is announced as any backend is:
+  `neorouter: claude · default (your Claude Code login)`.
 
 ## Resolution
 

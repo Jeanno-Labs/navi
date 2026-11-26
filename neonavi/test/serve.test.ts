@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { AddressInfo } from 'node:net'
-import { listen, type ServeDeps } from '../src/serve.ts'
+import { listen, realServeDeps, type ServeDeps } from '../src/serve.ts'
 import type { Entry, LinkOptions } from '../src/spec.ts'
 
 const CHAIN: Entry[] = [
@@ -324,4 +324,11 @@ test('options that cannot be read leave the request as the app sent it', async (
   assert.equal(r.status, 200)
   assert.deepEqual(s.sent[0].body, { model: 'model0', messages: [] })
   s.close()
+})
+
+// SRV-11: a command takes no request passed on as sent, and is said to be skipped
+test('a claude or codex link is skipped by navi serve, and says why', async () => {
+  const d = realServeDeps(() => {})
+  assert.equal(await d.why({ where: 'remote', provider: 'claude' }), 'Claude Code is a command, not a server navi serve can pass requests to')
+  assert.equal(await d.why({ where: 'remote', provider: 'codex', id: 'x' }), 'Codex is a command, not a server navi serve can pass requests to')
 })

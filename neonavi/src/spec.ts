@@ -1,5 +1,5 @@
 import { wrapLanguageModel } from 'ai'
-import { auto, CallError, diagnose, probe, providerById, type AutoOptions, type Trouble } from 'neorouter'
+import { auto, CallError, cliById, diagnose, probe, providerById, type AutoOptions, type Trouble } from 'neorouter'
 import { thinkTags } from './think.ts'
 
 export interface Entry {
@@ -40,12 +40,16 @@ export function parseModelSpec(value: string | string[] | undefined, custom: str
   if (!parts.length) return DEFAULT
   return parts.map((p): Entry => {
     if (ALIASES[p]) return ALIASES[p]
+    // MOD-60: the command picks its own model.
+    if (cliById(p)) return { where: 'remote', provider: p }
     // LM Studio names models like `qwen/qwen3-4b`; the prefix keeps them local.
     if (p.startsWith('local:')) return { where: 'local', id: p.slice('local:'.length) }
     const at = p.indexOf(':')
     const name = at > 0 ? p.slice(0, at) : ''
-    if (name && p.length > at + 1 && (providerById(name) || custom.includes(name)))
-      return { where: 'remote', provider: name, id: p.slice(at + 1) }
+    if (name && p.length > at + 1 && (providerById(name) || cliById(name) || custom.includes(name))) {
+      const id = p.slice(at + 1)
+      return cliById(name) && id === 'default' ? { where: 'remote', provider: name } : { where: 'remote', provider: name, id }
+    }
     return p.includes('/') ? { where: 'remote', provider: 'openrouter', id: p } : { where: 'local', id: p }
   })
 }

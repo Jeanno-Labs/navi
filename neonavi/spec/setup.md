@@ -53,6 +53,22 @@ JSON by hand. Everything it writes goes to `~/.neoai/config.json`.
   provider or a server goes on to its models. The slots are named "the
   model" and "the backup", and the model's needs no naming when it answers.
   This replaces the groups of SET-18 in the terminal.
+- SET-36: The first screen's list offers Claude ("your Claude Code login")
+  and Codex ("your ChatGPT login") under "With your Claude or ChatGPT
+  subscription", right after On this computer, for someone with no local
+  model and no key. Each is listed only when its command is on PATH; one
+  that is not is left out, with no hint. One not logged in says so beside it.
+- SET-37: Choosing one needs no key and no URL: it saves the bare id
+  (`claude`, `codex`), so the command picks its own model (MOD-60);
+  `claude:<model>` pins one, written by hand. Either can be the backup,
+  through `b`.
+- SET-38: Choosing one that is not logged in runs its login (`claude auth
+  login`, `codex login`) on the terminal, then checks again: logged in,
+  setup carries on with it as chosen; not, it says so, sets nothing, and
+  shows the list again for another model.
+- SET-39: Neither is ever the default: Enter on the first screen finishes,
+  or leaves without a model, as before, even when nothing runs on this
+  computer (MOD-61).
 - SET-31: A server's or provider's models are titled "Models on <name>:".
   A list left empty says why instead of asking for a number: the only model
   is already the model (the backup never offers it, SET-18), or the server
@@ -154,5 +170,8 @@ JSON by hand. Everything it writes goes to `~/.neoai/config.json`.
 
 ## Open
 
+- Raycast's Set Up Navi offering Claude and Codex (SET-36): the core has
+  them; a login needs a terminal.
+- Picking Claude's or Codex's model in setup (SET-37), rather than by hand.
 - Editing links past the second.
 - Offering to install LM Studio or Ollama.

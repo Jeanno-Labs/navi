@@ -51,3 +51,6 @@ falls back the same way.
   every server reads `max_completion_tokens`, a request with only that is
   sent `max_tokens` at the same number too; a 400 that names `max_tokens`
   is asked once more without it.
+- SRV-11: A `claude` or `codex` link (MOD-60) is skipped: requests pass
+  through as sent, and a command takes none. The next link answers, and
+  when none does, the error says why for that one.

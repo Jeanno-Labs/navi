@@ -10,6 +10,7 @@ import {
   type SetupCore,
   type Slot,
   type Status,
+  type SubscriptionRow,
 } from './setup-core.ts'
 
 /** SET-2, SET-27: the core's next step, and how to take it from a terminal. */
@@ -26,6 +27,8 @@ export interface SetupIO {
   ask: (prompt: string) => Promise<string | null>
   askSecret: (prompt: string) => Promise<string | null>
   print: (text: string) => void
+  /** Runs a command on the terminal itself, as a login needs (SET-38); its exit code. */
+  run?: (argv: string[]) => Promise<number>
 }
 
 export interface SetupDeps extends SetupIO {
@@ -263,8 +266,29 @@ async function removeEndpoint(d: SetupDeps, names: string[]): Promise<Outcome<'r
   return removed.ok ? 'removed' : 'back'
 }
 
+/**
+ * SET-38: a command not logged in is logged in here, on the terminal, then
+ * checked; a login that did not take sets nothing.
+ */
+async function logIn(d: SetupDeps, row: SubscriptionRow): Promise<Outcome<string>> {
+  const command = row.loginCommand.join(' ')
+  if (!d.run) {
+    d.print(`\n${row.name} isn't logged in. Run \`${command}\`, then choose ${row.label} again.`)
+    return 'back'
+  }
+  d.print(`\n${row.name} isn't logged in yet. Running \`${command}\`…\n`)
+  await d.run(row.loginCommand).catch(() => 1)
+  if (await d.core.loggedIn(row.id)) {
+    d.print(dim(`Logged in to ${row.name}.`))
+    return row.value
+  }
+  d.print(`\n${row.name} still isn't logged in, so ${row.label} wasn't set. Choose another model, or ${row.label} again to retry.`)
+  return 'back'
+}
+
 type Act =
   | { kind: 'model'; value: string | null }
+  | { kind: 'cli'; row: SubscriptionRow }
   | { kind: 'help' }
   | { kind: 'provider'; p: ProviderRow }
   | { kind: 'server'; name: string }
@@ -272,6 +296,7 @@ type Act =
   | { kind: 'remove' }
 
 const SERVERS = 'Your own server, any that speaks the OpenAI API'
+const SUBSCRIPTION = 'With your Claude or ChatGPT subscription'
 
 /**
  * SET-30: every way to answer in one list, for the model and the backup
@@ -286,11 +311,25 @@ async function pick(d: SetupDeps, slot: Slot, now: string | undefined, keys: Rec
   let noted = false
   const shownOnce = (lines: string[]) => (noted ? [] : ((noted = true), lines))
   for (;;) {
-    const [here, providers, servers, menu] = await Promise.all([d.core.localModels(slot), d.core.providers(), d.core.customs(), d.core.slotMenu(slot)])
+    const [here, subs, providers, servers, menu] = await Promise.all([
+      d.core.localModels(slot),
+      d.core.subscriptions(slot),
+      d.core.providers(),
+      d.core.customs(),
+      d.core.slotMenu(slot),
+    ])
     const running = here.some((c) => c.value !== 'local')
     const rows: (Row & { act: Act })[] = [
       ...here.map((c, i) => ({ ...c, heading: i === 0 ? (running ? 'On this computer' : 'On this computer (nothing running now)') : undefined, act: { kind: 'model', value: c.value } as Act })),
       ...(running ? [] : [{ label: 'Help getting a model', detail: 'LM Studio or Ollama', heading: here.length ? undefined : 'On this computer', act: { kind: 'help' } as Act }]),
+      // SET-36: right after this computer, for someone with no local model; only a command on PATH.
+      ...subs.map((c, i) => ({
+        label: c.label,
+        detail: c.loggedIn ? c.detail : `${c.detail}, not logged in yet`,
+        current: c.current,
+        heading: i === 0 ? SUBSCRIPTION : undefined,
+        act: { kind: 'cli', row: c } as Act,
+      })),
       ...providers.map((p, i) => ({
         label: p.name,
         detail: p.key === 'saved' ? 'key saved' : p.key === 'env' ? `key from ${p.env}` : undefined,
@@ -309,6 +348,7 @@ async function pick(d: SetupDeps, slot: Slot, now: string | undefined, keys: Rec
     const act = rows[i].act
     let got: Outcome<string | null> = 'back'
     if (act.kind === 'model') return act.value
+    if (act.kind === 'cli') got = act.row.loggedIn ? act.row.value : await logIn(d, act.row)
     if (act.kind === 'help') got = (await localHelp(d)) === 'eof' ? 'eof' : 'back'
     if (act.kind === 'provider') {
       const added = act.p.key ? 'saved' : await enterKey(d, act.p)

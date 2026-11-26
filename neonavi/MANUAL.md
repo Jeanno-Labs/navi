@@ -91,7 +91,8 @@ Examples:
 - `navi setup` shows the model, the backup and any later links, and says which answers now.
 - Its first screen is one numbered list of everything navi can answer with: **On this
   computer** (models on running LM Studio or Ollama servers, "any local model (fastest)", and
-  help getting one), **With your API key** (Anthropic, OpenAI, Gemini, OpenRouter and the
+  help getting one), **With your Claude or ChatGPT subscription** (Claude and Codex, when
+  `claude` or `codex` is installed; one not logged in runs its login first), **With your API key** (Anthropic, OpenAI, Gemini, OpenRouter and the
   rest) and **Your own server** (any OpenAI-compatible URL with its key: saved ones, "Add a
   server", "Remove a server"). Pick a number to use it as the model; `b` opens the same list
   for the backup, which also offers none.
@@ -116,6 +117,11 @@ string, or a list.
 - `<provider>:<model>`, such as `anthropic:claude-sonnet-5-5`: a model at a provider or a
   custom endpoint.
 - `local:<id>`: a local model whose id contains `/` (`local:qwen/qwen3-4b`).
+- `claude` or `codex`: the Claude Code or Codex command installed here, on your own login
+  (a Claude or ChatGPT subscription), with the model it picks; `claude:sonnet` or
+  `codex:<model>` names one. Prompts leave the machine. Its own tools are off; navi's tools
+  and approvals work as with any model. `navi serve` skips these links. Only a link naming
+  one reaches it, never a default.
 - A bare id containing `/` is an OpenRouter model; any other bare id is a local model.
 - Unset means `["local"]`: nothing leaves the machine until you choose a provider or
   custom endpoint.
@@ -133,7 +139,7 @@ Providers: `openai`, `anthropic`, `google` (Gemini), `openrouter`, `groq`, `deep
   launch.
 - Anything else, such as a server on another machine, is a custom endpoint:
   `"custom": { "<name>": { "baseURL": "...", "key": "..." } }` (key optional), named in the
-  chain as `<name>:<model>`. The name cannot be a provider id or `local`.
+  chain as `<name>:<model>`. The name cannot be a provider id, `local`, `claude` or `codex`.
 - A custom endpoint at this computer's own address counts as local.
 - If an endpoint's chosen model is gone and it now serves exactly one model, that one is
   used, and navi says so.

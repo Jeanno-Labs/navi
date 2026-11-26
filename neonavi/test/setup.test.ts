@@ -54,6 +54,10 @@ interface World {
   askError?: string
   /** The test question to this provider (or `local`) fails with this error. */
   askFails?: Record<string, Error>
+  /** `claude` and `codex`: on PATH, and logged in (SET-36). */
+  clis?: Record<string, { installed: boolean; loggedIn: boolean }>
+  /** Whether running a login logs it in (SET-38). */
+  loginWorks?: boolean
 }
 
 /** A fake world behind the real core, and a scripted user in front of the CLI. */
@@ -76,8 +80,12 @@ function fake(answers: Answer[], w: World = {}) {
     if (c) return w.endpoints?.[c.baseURL] ?? null
     return hasKey(name) ? (MODELS[name] ?? []) : null
   }
+  const clis = structuredClone(w.clis ?? {})
+  const runs: string[][] = []
   const resolveLink = (e: Entry, launch: boolean): Omit<Chosen, 'index'> | null => {
     const base = { entry: e, options: optionsFor(e), contextWindow: 8192 }
+    const cli = clis[e.provider ?? '']
+    if (e.where === 'remote' && cli) return cli.loggedIn ? { ...base, backend: e.provider!, modelId: e.id ?? 'default', local: false } : null
     if (e.where === 'local') {
       if (launch && w.idle && !local.length) local = w.idle
       const id = e.id ?? local[0]
@@ -119,6 +127,7 @@ function fake(answers: Answer[], w: World = {}) {
       if (fails) throw fails
       return 'Hello there!'
     },
+    cliStatus: async (id) => clis[id] ?? { installed: false, loggedIn: false },
   }
   const core = setupCore(deps)
   // Rechecking for a local model is when a server can appear.
@@ -127,8 +136,15 @@ function fake(answers: Answer[], w: World = {}) {
     if (localUp.length) local = localUp.shift()!
     return recheck()
   }
-  const d: SetupDeps = { ask: next, askSecret: next, print: (s) => out.push(s), core }
-  return { d, core, out: () => out.join('\n'), saved, config: () => config, resolves }
+  // A stub login: never a real one (SET-38).
+  const run = async (argv: string[]) => {
+    runs.push(argv)
+    const cli = clis[argv[0]]
+    if (cli && w.loginWorks) cli.loggedIn = true
+    return w.loginWorks ? 0 : 1
+  }
+  const d: SetupDeps = { ask: next, askSecret: next, print: (s) => out.push(s), core, run }
+  return { d, core, out: () => out.join('\n'), saved, config: () => config, resolves, runs }
 }
 
 const KEYED = { keys: { anthropic: 'k' } }
@@ -710,4 +726,90 @@ test('every question reaches the line editor as one line', async () => {
   assert.ok(prompts.length >= 4, prompts.join('|'))
   assert.ok(prompts.every((p) => !p.includes('\n')), prompts.join('|'))
   assert.match(f.out(), /Models on homelab:\n\s+1  m1\n\n/)
+})
+
+const BOTH = { claude: { installed: true, loggedIn: true }, codex: { installed: true, loggedIn: true } }
+
+// SET-36: near the top, after this computer, and only those on PATH
+test('Claude and Codex are offered after this computer, only when installed', async () => {
+  const f = fake([''], { clis: { claude: { installed: true, loggedIn: true }, codex: { installed: false, loggedIn: false } } })
+  await runSetup(f.d)
+  const out = f.out()
+  assert.match(out, /With your Claude or ChatGPT subscription\n\s+\d+  Claude\s+your Claude Code login/)
+  assert.doesNotMatch(out, /Codex/)
+  assert.ok(out.indexOf('On this computer') < out.indexOf('With your Claude or ChatGPT subscription'))
+  assert.ok(out.indexOf('With your Claude or ChatGPT subscription') < out.indexOf('With your API key'))
+  const none = fake([''], {})
+  await runSetup(none.d)
+  assert.doesNotMatch(none.out(), /subscription|Claude Code/)
+})
+
+// SET-37, SET-17: no key, no URL; the bare id is saved
+test('choosing Claude saves the bare id and asks it the test question', async () => {
+  const f = fake([row('Claude'), ''], { clis: BOTH })
+  assert.equal(await runSetup(f.d), 0)
+  assert.deepEqual(f.config().model, ['claude'])
+  assert.match(f.out(), /The model is now Claude Code's default model \(was any local model \(fastest\)\)/)
+  assert.match(f.out(), /navi answers with Claude Code's default model \(REMOTE: prompts leave this computer\)/)
+  assert.match(f.out(), /It answered the test question: Hello there!/)
+  assert.deepEqual(f.runs, [])
+})
+
+// SET-37: a backup through b
+test('Codex can be the backup', async () => {
+  const f = fake(['b', row('Codex'), ''], { local: ['qwen3-4b'], clis: BOTH })
+  await runSetup(f.d)
+  assert.deepEqual(f.config().model, ['local', 'codex'])
+})
+
+// SET-39: Enter never picks one, even with nothing on this computer
+test('Enter leaves without a model, never on Claude or Codex', async () => {
+  const f = fake([''], { clis: BOTH })
+  assert.equal(await runSetup(f.d), 1)
+  assert.equal(f.saved.length, 0)
+  assert.equal(f.config().model, undefined)
+})
+
+// SET-38: not logged in, the login runs on the terminal, then setup carries on
+test('a command not logged in is logged in from setup, then chosen', async () => {
+  const f = fake([row('Codex'), ''], { clis: { codex: { installed: true, loggedIn: false } }, loginWorks: true })
+  assert.equal(await runSetup(f.d), 0)
+  assert.match(f.out(), /Codex\s+your ChatGPT login, not logged in yet/)
+  assert.deepEqual(f.runs, [['codex', 'login']])
+  assert.match(f.out(), /Running `codex login`/)
+  assert.match(f.out(), /Logged in to Codex\./)
+  assert.deepEqual(f.config().model, ['codex'])
+})
+
+// SET-38: a login that did not take sets nothing and asks for another model
+test('a login that fails sets nothing and asks again', async () => {
+  const f = fake([row('Claude'), ''], { clis: { claude: { installed: true, loggedIn: false } }, loginWorks: false })
+  assert.equal(await runSetup(f.d), 1)
+  assert.deepEqual(f.runs, [['claude', 'auth', 'login']])
+  assert.match(f.out(), /Claude Code still isn't logged in, so Claude wasn't set\. Choose another model/)
+  assert.equal(f.saved.length, 0)
+  // The list is shown again after it.
+  assert.ok(f.out().lastIndexOf('Choose the model navi answers with:') > f.out().indexOf("still isn't logged in"))
+})
+
+// SET-37, SET-9, SET-10: written to the file as the bare id
+test('the pick is written to the config file as claude', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'navi-setup-cli-'))
+  await writeFile(join(dir, 'config.json'), JSON.stringify({ model: ['local'], keep: 1 }))
+  const core = setupCore({ ...realDeps(dir), resolve: async () => ({ chosen: null, failures: [] }) })
+  await core.setSlot(0, 'claude')
+  assert.deepEqual(JSON.parse(await readFile(join(dir, 'config.json'), 'utf8')), { model: ['claude'], keep: 1 })
+  await core.setSlot(1, 'codex')
+  assert.deepEqual(JSON.parse(await readFile(join(dir, 'config.json'), 'utf8')).model, ['claude', 'codex'])
+})
+
+// MOD-60, MOD-15
+test('claude and codex links in words, and not a custom endpoint name', () => {
+  assert.equal(labelFor('claude'), "Claude Code's default model")
+  assert.equal(labelFor('claude:default'), "Claude Code's default model")
+  assert.equal(labelFor('claude:sonnet'), 'sonnet on Claude Code')
+  assert.equal(labelFor('codex:gpt-6-luna'), 'gpt-6-luna on Codex')
+  assert.equal(modelLabel({ backend: 'codex', modelId: 'default', local: false }), "Codex's default model")
+  assert.match(setupCore({} as CoreDeps).checkCustomName('claude')!, /taken by Claude Code/)
+  assert.match(setupCore({} as CoreDeps).checkCustomName('codex')!, /taken by Codex/)
 })
