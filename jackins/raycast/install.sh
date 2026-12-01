@@ -1,7 +1,7 @@
 #!/bin/sh
 # Installs Navi for Raycast without the Store, Node, npm or git:
 #
-#   curl -fsSL https://raw.githubusercontent.com/Jeanno/neoai/master/jackins/raycast/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/Jeanno/neoai/main/jackins/raycast/install.sh | sh
 #
 # It downloads the latest prebuilt release (a few hundred KB), puts it in
 # Raycast's extensions folder and tells Raycast about it. Run it again to
@@ -69,4 +69,4 @@ ok "Added to Raycast"
 
 printf '\nOpen Raycast and type "Ask Navi".\n'
 printf 'Navi needs a model to answer with; the easiest is LM Studio (https://lmstudio.ai).\n'
-printf 'Step-by-step guide: https://github.com/%s/blob/master/jackins/raycast/README.md\n' "$repo"
+printf 'Step-by-step guide: https://github.com/%s/blob/main/jackins/raycast/README.md\n' "$repo"

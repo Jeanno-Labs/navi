@@ -1,12 +1,12 @@
 #!/bin/sh
 # Puts `navi` on your PATH. Needs Node 22+ (and git when run through curl).
 #
-#   curl -fsSL https://raw.githubusercontent.com/Jeanno/neoai/master/neonavi/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/Jeanno/neoai/main/neonavi/install.sh | sh
 #   ./install.sh               the same, from a checkout you already have
 #
 # Run it again to update. To remove navi:
 #
-#   curl -fsSL https://raw.githubusercontent.com/Jeanno/neoai/master/neonavi/install.sh | sh -s -- --uninstall
+#   curl -fsSL https://raw.githubusercontent.com/Jeanno/neoai/main/neonavi/install.sh | sh -s -- --uninstall
 #   ./install.sh --uninstall
 #
 # The command is a small launcher in ~/.local/bin (override with NAVI_BIN_DIR)

@@ -36,7 +36,7 @@ npm install
 One line, no checkout needed (Node 22+ and git):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Jeanno/neoai/master/neonavi/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/Jeanno/neoai/main/neonavi/install.sh | sh
 ```
 
 From a checkout, `./neonavi/install.sh` does the same with the code you have. Either way you get a
@@ -74,7 +74,7 @@ Not a developer? Follow the [step-by-step guide](jackins/raycast/README.md) inst
 Needs [Raycast](https://raycast.com) 2.x on macOS. One line, no Node, npm or git:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Jeanno/neoai/master/jackins/raycast/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/Jeanno/neoai/main/jackins/raycast/install.sh | sh
 ```
 
 It downloads the latest prebuilt release into Raycast's extensions folder and registers it the way
