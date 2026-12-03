@@ -10,7 +10,7 @@ Run language models locally with no configuration.
   as input, a browser of its own that it reads as text and drives with your approval,
   `navi serve`, which gives any app that takes an OpenAI base URL the same model, and
   `navi mcp`, which lets Claude Code or any MCP client hand navi a task.
-- **[neosh](https://github.com/Jeanno/neosh)**, in its own repository — a bash-compatible shell, in Rust, with navi inside it: type a
+- **[neosh](https://github.com/jeanno-labs/neosh)**, in its own repository — a bash-compatible shell, in Rust, with navi inside it: type a
   command and it runs, exactly as in bash; start a line with `?` ("? why did that fail") and navi
   answers, knowing what you just ran.
 - **[jack-ins](jackins/NAVI.md)** — navi jacked into the apps you already use, starting with
@@ -26,7 +26,7 @@ You need Node 22+ and something for navi to talk to. Any one of these works:
 - any OpenAI-compatible server, such as one on another machine, added with `navi setup`
 
 ```bash
-git clone https://github.com/Jeanno/neoai.git
+git clone https://github.com/jeanno-labs/neoai.git
 cd neoai
 npm install
 ```
@@ -36,7 +36,7 @@ npm install
 One line, no checkout needed (Node 22+ and git):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Jeanno/neoai/main/neonavi/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/jeanno-labs/neoai/main/neonavi/install.sh | sh
 ```
 
 From a checkout, `./neonavi/install.sh` does the same with the code you have. Either way you get a
@@ -62,10 +62,10 @@ Needs [Rust](https://rustup.rs) to build, and Node 22+ for navi, which it
 installs too when it is missing. One line:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Jeanno/neosh/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/jeanno-labs/neosh/main/install.sh | sh
 ```
 
-Then type `neosh`. See [Jeanno/neosh](https://github.com/Jeanno/neosh).
+Then type `neosh`. See [jeanno-labs/neosh](https://github.com/jeanno-labs/neosh).
 
 ### navi in Raycast
 
@@ -74,7 +74,7 @@ Not a developer? Follow the [step-by-step guide](jackins/raycast/README.md) inst
 Needs [Raycast](https://raycast.com) 2.x on macOS. One line, no Node, npm or git:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Jeanno/neoai/main/jackins/raycast/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/jeanno-labs/neoai/main/jackins/raycast/install.sh | sh
 ```
 
 It downloads the latest prebuilt release into Raycast's extensions folder and registers it the way

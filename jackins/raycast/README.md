@@ -19,7 +19,7 @@ Skip this if you already have Raycast.
 2. Copy this line, paste it into Terminal, and press **Return**:
 
    ```
-   curl -fsSL https://raw.githubusercontent.com/Jeanno/neoai/main/jackins/raycast/install.sh | sh
+   curl -fsSL https://raw.githubusercontent.com/jeanno-labs/neoai/main/jackins/raycast/install.sh | sh
    ```
 
 3. When it says **Added to Raycast**, you can close Terminal.
