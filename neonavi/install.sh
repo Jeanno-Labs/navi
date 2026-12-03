@@ -1,12 +1,12 @@
 #!/bin/sh
 # Puts `navi` on your PATH. Needs Node 22+ (and git when run through curl).
 #
-#   curl -fsSL https://raw.githubusercontent.com/jeanno-labs/neoai/main/neonavi/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/Jeanno-Labs/navi/main/neonavi/install.sh | sh
 #   ./install.sh               the same, from a checkout you already have
 #
 # Run it again to update. To remove navi:
 #
-#   curl -fsSL https://raw.githubusercontent.com/jeanno-labs/neoai/main/neonavi/install.sh | sh -s -- --uninstall
+#   curl -fsSL https://raw.githubusercontent.com/Jeanno-Labs/navi/main/neonavi/install.sh | sh -s -- --uninstall
 #   ./install.sh --uninstall
 #
 # The command is a small launcher in ~/.local/bin (override with NAVI_BIN_DIR)
@@ -14,7 +14,7 @@
 # from curl, the checkout is cloned to ~/.local/share/neoai (NEOAI_SRC).
 set -eu
 
-repo_url=${NEOAI_REPO:-https://github.com/jeanno-labs/neoai.git}
+repo_url=${NEOAI_REPO:-https://github.com/Jeanno-Labs/navi.git}
 src_dir=${NEOAI_SRC:-"$HOME/.local/share/neoai"}
 bin_dir=${NAVI_BIN_DIR:-"$HOME/.local/bin"}
 target="$bin_dir/navi"

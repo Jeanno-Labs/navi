@@ -1,7 +1,7 @@
 #!/bin/sh
 # Installs Navi for Raycast without the Store, Node, npm or git:
 #
-#   curl -fsSL https://raw.githubusercontent.com/jeanno-labs/neoai/main/jackins/raycast/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/Jeanno-Labs/navi/main/jackins/raycast/install.sh | sh
 #
 # It downloads the latest prebuilt release (a few hundred KB), puts it in
 # Raycast's extensions folder and tells Raycast about it. Run it again to
@@ -9,7 +9,7 @@
 # commands in Raycast and choose Uninstall Extension.
 set -eu
 
-repo=jeanno-labs/neoai
+repo=Jeanno-Labs/navi
 name=navi-raycast
 dest="$HOME/.config/raycast/extensions/$name"
 # Raycast records a source folder for a development extension; give it one

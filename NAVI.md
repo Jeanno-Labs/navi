@@ -1,15 +1,15 @@
-# neoai
+# navi
 
 A monorepo for running language models locally with no configuration.
 
-- **neorouter** — an AI SDK provider that finds a model to talk to by itself.
+- **neorouter** — an AI SDK provider that finds a model to talk to by itself; its own repo, [Jeanno-Labs/neorouter](https://github.com/Jeanno-Labs/neorouter), installed from GitHub.
 - **neonavi** — `navi`, a command-line agent built on top of it.
 - **jackins/** — where navi meets a host app; one package per host.
   `jackins/raycast` (navi-raycast) is the first.
 
 ## Direction
 
-neoai is its author's daily driver first; adoption polish (npm, docs for
+navi is its author's daily driver first; adoption polish (npm, docs for
 strangers) waits. Work goes to three tracks, in this order:
 
 1. **Dependable**: "no configuration" holds when things change underneath:

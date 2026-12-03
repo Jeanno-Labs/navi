@@ -1,8 +1,8 @@
-# neoai
+# navi
 
 Run language models locally with no configuration.
 
-- **[neorouter](neorouter/NAVI.md)** — an [AI SDK](https://ai-sdk.dev) provider that finds a model to talk to by
+- **[neorouter](https://github.com/Jeanno-Labs/neorouter)** — an [AI SDK](https://ai-sdk.dev) provider that finds a model to talk to by
   itself: a server already running (Ollama, LM Studio, llama.cpp, vLLM, Jan) or a runtime it can launch, or the
   hosted provider you chose.
 - **[neonavi](neonavi/NAVI.md)** — `navi`, a command-line agent built on top of it, with file-search and
@@ -26,8 +26,8 @@ You need Node 22+ and something for navi to talk to. Any one of these works:
 - any OpenAI-compatible server, such as one on another machine, added with `navi setup`
 
 ```bash
-git clone https://github.com/jeanno-labs/neoai.git
-cd neoai
+git clone https://github.com/Jeanno-Labs/navi.git
+cd navi
 npm install
 ```
 
@@ -36,7 +36,7 @@ npm install
 One line, no checkout needed (Node 22+ and git):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/jeanno-labs/neoai/main/neonavi/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/Jeanno-Labs/navi/main/neonavi/install.sh | sh
 ```
 
 From a checkout, `./neonavi/install.sh` does the same with the code you have. Either way you get a
@@ -74,7 +74,7 @@ Not a developer? Follow the [step-by-step guide](jackins/raycast/README.md) inst
 Needs [Raycast](https://raycast.com) 2.x on macOS. One line, no Node, npm or git:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/jeanno-labs/neoai/main/jackins/raycast/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/Jeanno-Labs/navi/main/jackins/raycast/install.sh | sh
 ```
 
 It downloads the latest prebuilt release into Raycast's extensions folder and registers it the way

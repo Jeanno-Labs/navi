@@ -1,9 +1,8 @@
 {
-  "name": "neoai",
+  "name": "navi",
   "private": true,
   "type": "module",
   "workspaces": [
-    "neorouter",
     "neonavi",
     "jackins/*"
   ],

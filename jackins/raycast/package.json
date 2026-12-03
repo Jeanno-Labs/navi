@@ -100,7 +100,7 @@
     "@raycast/api": "^2.8.2",
     "ai": "^5.0.240",
     "neonavi": "*",
-    "neorouter": "*"
+    "neorouter": "github:Jeanno-Labs/neorouter"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
