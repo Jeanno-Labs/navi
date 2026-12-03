@@ -5,7 +5,7 @@ of facts, read into every turn, that navi can add to only with your yes.
 
 ## The file
 
-- MEM-1: Memory is `~/.neoai/memory.md`, one fact per line written as
+- MEM-1: Memory is `~/.navi/memory.md`, one fact per line written as
   `- fact`. Any other non-blank line counts as a fact as written, so the file
   can be edited by hand. It is made with mode 0600 and replaced whole, never
   half-written.
@@ -60,7 +60,7 @@ of facts, read into every turn, that navi can add to only with your yes.
 ## A project's facts
 
 - MEM-14: A project also has facts of its own, kept in the user's home at
-  `~/.neoai/memory/<hash of the project's root>.md` as MEM-1 has them, never
+  `~/.navi/memory/<hash of the project's root>.md` as MEM-1 has them, never
   in the project, so nothing is written to a repository and a cloned one
   cannot bring facts with it. The project is the repository the working
   directory is in (the nearest directory above it with `.git`, not above

@@ -22,7 +22,7 @@ export function errorMessage(error: unknown): string {
 let pending: Promise<Navi | null> | undefined
 
 /**
- * The chain navi walks, from `model` in ~/.neoai/config.json (RAY-8), or null
+ * The chain navi walks, from `model` in ~/.navi/config.json (RAY-8), or null
  * when nothing in it answers (RAY-7). Resolved once per command; neither null
  * nor a failure is kept, so starting a server or finishing Set Up Navi and
  * asking again works.

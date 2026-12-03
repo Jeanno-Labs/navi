@@ -39,7 +39,7 @@ export function jobsClient(o: { home?: string; port?: number; fetch?: typeof fet
   const f = o.fetch ?? fetch
   const call = async (path: string, body?: unknown): Promise<unknown> => {
     // Read, never made: making one is navi serve's to do (RAY-17).
-    const token = (await readFile(join(home, '.neoai', 'serve-token'), 'utf8').catch(() => '')).trim()
+    const token = (await readFile(join(home, '.navi', 'serve-token'), 'utf8').catch(() => '')).trim()
     if (!token) throw new NotServing()
     let r: Response
     try {

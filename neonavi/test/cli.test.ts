@@ -13,8 +13,8 @@ const TSX = join(import.meta.dirname, '..', '..', 'node_modules', '.bin', 'tsx')
 /** Runs navi as a user would, in a home of its own with no keys, stdin a pipe (never a terminal). */
 async function navi(args: string[], { config = {}, input = '', home, quiet = true, env: extra = {} }: { config?: object; input?: string; home?: string; quiet?: boolean; env?: Record<string, string> } = {}) {
   home ??= await mkdtemp(join(tmpdir(), 'navi-cli-'))
-  await mkdir(join(home, '.neoai'), { recursive: true })
-  await writeFile(join(home, '.neoai', 'config.json'), JSON.stringify(config))
+  await mkdir(join(home, '.navi'), { recursive: true })
+  await writeFile(join(home, '.navi', 'config.json'), JSON.stringify(config))
   // Only what running needs: no provider key may leak in from the real environment.
   const env: Record<string, string | undefined> = { PATH: process.env.PATH, HOME: home, NEOROUTER_QUIET: quiet ? '1' : undefined, ...extra }
   const child = spawn(TSX, [CLI, ...args], { env, cwd: home })
@@ -102,7 +102,7 @@ test('sessions with nothing saved says so', async () => {
  * steps: a list_dir call first, then a plain answer.
  */
 /** Its first step calls `tool`. With `hang`, each answer starts with "Part one." and never finishes until the client leaves. */
-async function fakeModel({ hang = false, tool = { name: 'list_dir', args: '{"path":"."}' }, answer = 'It holds .neoai.' } = {}) {
+async function fakeModel({ hang = false, tool = { name: 'list_dir', args: '{"path":"."}' }, answer = 'It holds .navi.' } = {}) {
   let calls = 0
   const bodies: any[] = []
   const sse = (chunks: object[]) => chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join('') + 'data: [DONE]\n\n'
@@ -143,18 +143,18 @@ test('without a terminal navi answers once: the answer on stdout, everything els
   const r = await navi(['-p', 'what is here'], { config: fake.config, home, quiet: false })
   fake.close()
   assert.equal(r.code, 0, r.stderr)
-  assert.equal(r.stdout, 'It holds .neoai.\n')
+  assert.equal(r.stdout, 'It holds .navi.\n')
   // Announced once, as on this computer: 127.0.0.1 is this machine's own address.
   assert.match(r.stderr, /neorouter: box · fake-1 \(on this computer\)/)
   assert.match(r.stderr, /· list_dir\(\{"path":"\."\}\)/)
-  const [file] = await readdir(join(home, '.neoai', 'sessions'))
-  const saved = JSON.parse(await readFile(join(home, '.neoai', 'sessions', file), 'utf8'))
+  const [file] = await readdir(join(home, '.navi', 'sessions'))
+  const saved = JSON.parse(await readFile(join(home, '.navi', 'sessions', file), 'utf8'))
   assert.equal(saved.cwd.endsWith(home.split('/').pop()!), true)
   assert.deepEqual(saved.messages.map((m: any) => m.role), ['user', 'assistant', 'tool', 'assistant'])
   // SES-15: read back as Markdown, by the path as typed too.
   const shown = await navi(['sessions', 'show', home], { home })
   assert.equal(shown.code, 0, shown.stderr)
-  assert.match(shown.stdout, /^# navi in .*\n\n## You\n\nwhat is here\n\n- list_dir: \.\n\n## navi\n\nIt holds \.neoai\.\n$/)
+  assert.match(shown.stdout, /^# navi in .*\n\n## You\n\nwhat is here\n\n- list_dir: \.\n\n## navi\n\nIt holds \.navi\.\n$/)
   // SES-14: cleared by the path as typed, though it was saved under the real one (/var is /private/var).
   const cleared = await navi(['sessions', 'clear', home], { home })
   assert.match(cleared.stdout, /^Deleted the conversation saved for /)
@@ -174,8 +174,8 @@ async function naviOnTerminal(
   extraEnv: Record<string, string> = {},
 ) {
   home ??= await mkdtemp(join(tmpdir(), 'navi-cli-'))
-  await mkdir(join(home, '.neoai'), { recursive: true })
-  await writeFile(join(home, '.neoai', 'config.json'), JSON.stringify(config))
+  await mkdir(join(home, '.navi'), { recursive: true })
+  await writeFile(join(home, '.navi', 'config.json'), JSON.stringify(config))
   const env = { PATH: process.env.PATH, HOME: home, NEOROUTER_QUIET: '1', TERM: 'xterm', ...extraEnv }
   // script(1) needs real pipes, and node's stdio on macOS is a socket. Its
   // status, navi's, is written down: the pipeline's would be the last cat's.
@@ -222,7 +222,7 @@ test('on a terminal navi keeps asking until told to leave', { skip: process.plat
   fake.close()
   assert.equal(r.code, 0, JSON.stringify(r.shown))
   assert.match(r.shown, /^navi · ask anything; \/help for commands; exit, \^C or \^D to leave/)
-  assert.match(r.shown, /It holds \.neoai\./)
+  assert.match(r.shown, /It holds \.navi\./)
   assert.match(r.shown, /\/model\r?\r\n\r\nnavi answers with fake-1 on box \(on this computer\)\.\r\nsaved chain: fake-1 on box\r\n/)
   // A pin the endpoint no longer serves falls to what it does (MOD-19).
   assert.match(r.shown, /The pinned nope is gone/)
@@ -246,8 +246,8 @@ test('^C stops a turn, keeps its words, and the prompt comes back', { skip: proc
   fake.close()
   assert.equal(r.code, 0, r.shown)
   assert.match(r.shown, /Part one\.[\s\S]*· stopped[\s\S]*navi>/)
-  const [file] = await readdir(join(r.home, '.neoai', 'sessions'))
-  const saved = JSON.parse(await readFile(join(r.home, '.neoai', 'sessions', file), 'utf8'))
+  const [file] = await readdir(join(r.home, '.navi', 'sessions'))
+  const saved = JSON.parse(await readFile(join(r.home, '.navi', 'sessions', file), 'utf8'))
   assert.deepEqual(saved.messages.at(-1), { role: 'assistant', content: 'Part one.' })
 })
 
@@ -261,8 +261,8 @@ test('^C clears a typed line; the next line is asked as typed', { skip: process.
   })
   fake.close()
   assert.equal(r.code, 0, r.shown)
-  const [file] = await readdir(join(r.home, '.neoai', 'sessions'))
-  const saved = JSON.parse(await readFile(join(r.home, '.neoai', 'sessions', file), 'utf8'))
+  const [file] = await readdir(join(r.home, '.navi', 'sessions'))
+  const saved = JSON.parse(await readFile(join(r.home, '.navi', 'sessions', file), 'utf8'))
   assert.equal(saved.messages[0].content, 'what is here')
 })
 
@@ -273,8 +273,8 @@ test('a pasted block of lines is one prompt', { skip: process.platform !== 'darw
   fake.close()
   assert.equal(r.code, 0, r.shown)
   assert.ok(r.raw.includes('\x1b[?2004h'), 'bracketed paste is asked for')
-  const [file] = await readdir(join(r.home, '.neoai', 'sessions'))
-  const saved = JSON.parse(await readFile(join(r.home, '.neoai', 'sessions', file), 'utf8'))
+  const [file] = await readdir(join(r.home, '.navi', 'sessions'))
+  const saved = JSON.parse(await readFile(join(r.home, '.navi', 'sessions', file), 'utf8'))
   const asked = saved.messages.filter((m: any) => m.role === 'user').map((m: any) => m.content)
   assert.deepEqual(asked, ['first line\nsecond line'])
 })
@@ -284,9 +284,9 @@ test('up arrow recalls a prompt from an earlier session', { skip: process.platfo
   const fake = await fakeModel()
   const first = await naviOnTerminal([], ['what is here', 'exit'], fake.config)
   assert.equal(first.code, 0, first.shown)
-  const kept = await readFile(join(first.home, '.neoai', 'history'), 'utf8')
+  const kept = await readFile(join(first.home, '.navi', 'history'), 'utf8')
   assert.equal(kept, 'what is here\n')
-  assert.equal((await stat(join(first.home, '.neoai', 'history'))).mode & 0o777, 0o600)
+  assert.equal((await stat(join(first.home, '.navi', 'history'))).mode & 0o777, 0o600)
   const again = await naviOnTerminal([], ['\x1b[A', 'exit'], fake.config, undefined, first.home)
   fake.close()
   assert.equal(again.code, 0, again.shown)
@@ -306,14 +306,14 @@ test('typing during an answer draws nothing until the next prompt', { skip: proc
   })
   fake.close()
   assert.equal(r.code, 0, r.shown)
-  const answered = r.shown.indexOf('It holds .neoai.')
+  const answered = r.shown.indexOf('It holds .navi.')
   assert.ok(answered > 0, r.shown)
   assert.ok(!r.shown.slice(0, answered).includes('later'), r.shown)
   // At the prompt that follows, ready to send.
   assert.match(r.shown.slice(answered), /navi> [^\n]*later/)
   assert.equal(fake.steps(), 3)
-  const [file] = await readdir(join(r.home, '.neoai', 'sessions'))
-  const saved = JSON.parse(await readFile(join(r.home, '.neoai', 'sessions', file), 'utf8'))
+  const [file] = await readdir(join(r.home, '.navi', 'sessions'))
+  const saved = JSON.parse(await readFile(join(r.home, '.navi', 'sessions', file), 'utf8'))
   assert.deepEqual(saved.messages.filter((m: any) => m.role === 'user').map((m: any) => m.content), ['what is here', 'later'])
 })
 
@@ -330,8 +330,8 @@ test('-a - attaches stdin as text, and what needs approval is declined', async (
   assert.equal(r.code, 0, r.stderr)
   // The "y" in the piped text approved nothing.
   await assert.rejects(stat(join(home, 'made-by-navi')))
-  const [file] = await readdir(join(home, '.neoai', 'sessions'))
-  const saved = JSON.parse(await readFile(join(home, '.neoai', 'sessions', file), 'utf8'))
+  const [file] = await readdir(join(home, '.navi', 'sessions'))
+  const saved = JSON.parse(await readFile(join(home, '.navi', 'sessions', file), 'utf8'))
   assert.deepEqual(saved.messages[0].content.slice(0, 2), [
     { type: 'text', text: '<file name="stdin">\nline one of a diff\ny\n\n</file>\n\n' },
     { type: 'text', text: 'summarise this' },
@@ -458,7 +458,7 @@ test('SCH-27: navi schedules shows a schedule navi paused for failing', async ()
 // JOB-39
 test('navi notify says and sets what the Mac and the phone are told, leaving the rest of the config', async () => {
   const home = await mkdtemp(join(tmpdir(), 'navi-cli-'))
-  const file = join(home, '.neoai', 'config.json')
+  const file = join(home, '.navi', 'config.json')
   const shown = await navi(['notify'], { home, config: { model: 'm' } })
   assert.equal(shown.code, 0)
   assert.match(shown.stdout, /mac +all/)
@@ -490,7 +490,7 @@ test('/copy copies the last answer, and says there is none before one', { skip: 
   fake.close()
   assert.equal(r.code, 0, JSON.stringify(r.shown))
   assert.match(r.shown, /There is no answer to copy yet\./)
-  assert.ok(r.raw.includes(`\x1b]52;c;${Buffer.from('It holds .neoai.').toString('base64')}\x07`))
+  assert.ok(r.raw.includes(`\x1b]52;c;${Buffer.from('It holds .navi.').toString('base64')}\x07`))
   assert.match(r.shown, /· copied the answer \(1 line\)/)
   assert.match(r.shown, /The last answer has no code block/)
 })
@@ -507,10 +507,10 @@ test('/retry asks the last prompt again in place of the turn that answered it', 
   // The second try never sees the first: one question, and no tool result from before.
   const last = fake.bodies[2].messages
   assert.deepEqual(last.map((m: any) => m.role), ['system', 'user'])
-  const [file] = await readdir(join(r.home, '.neoai', 'sessions'))
-  const saved = JSON.parse(await readFile(join(r.home, '.neoai', 'sessions', file), 'utf8'))
+  const [file] = await readdir(join(r.home, '.navi', 'sessions'))
+  const saved = JSON.parse(await readFile(join(r.home, '.navi', 'sessions', file), 'utf8'))
   assert.deepEqual(saved.messages.map((m: any) => m.role), ['user', 'assistant'])
-  const lines = (await readFile(join(r.home, '.neoai', 'ledger.jsonl'), 'utf8')).trim().split('\n').map((l) => JSON.parse(l))
+  const lines = (await readFile(join(r.home, '.navi', 'ledger.jsonl'), 'utf8')).trim().split('\n').map((l) => JSON.parse(l))
   assert.equal(lines.length, 2)
   assert.equal(lines[0].repeats, undefined)
   assert.equal(lines[1].repeats, lines[0].model)
@@ -541,16 +541,16 @@ test('--new asks without the saved conversation and leaves it as it is', async (
   const fake = await fakeModel()
   const home = await mkdtemp(join(tmpdir(), 'navi-cli-'))
   assert.equal((await navi(['-p', 'what is here'], { config: fake.config, home })).code, 0)
-  const [file] = await readdir(join(home, '.neoai', 'sessions'))
-  const before = await readFile(join(home, '.neoai', 'sessions', file), 'utf8')
+  const [file] = await readdir(join(home, '.navi', 'sessions'))
+  const before = await readFile(join(home, '.navi', 'sessions', file), 'utf8')
   const r = await navi(['-n', '-p', 'what is here'], { config: fake.config, home, quiet: false })
   assert.equal(r.code, 0, r.stderr)
-  assert.equal(r.stdout, 'It holds .neoai.\n')
+  assert.equal(r.stdout, 'It holds .navi.\n')
   assert.doesNotMatch(r.stderr, /continuing/)
   // Sent only the new question: nothing of the saved conversation.
   assert.deepEqual(fake.bodies.at(-1).messages.filter((m: any) => m.role === 'user').length, 1)
-  assert.equal(await readFile(join(home, '.neoai', 'sessions', file), 'utf8'), before)
-  assert.deepEqual(await readdir(join(home, '.neoai', 'sessions')), [file])
+  assert.equal(await readFile(join(home, '.navi', 'sessions', file), 'utf8'), before)
+  assert.deepEqual(await readdir(join(home, '.navi', 'sessions')), [file])
   // And the next plain -p still continues the saved one.
   const next = await navi(['-p', 'what is here'], { config: fake.config, home, quiet: false })
   assert.match(next.stderr, /· continuing \(4 messages\)/)
@@ -564,7 +564,7 @@ test('--new asks without the saved conversation and leaves it as it is', async (
 test('/save writes the last answer to a file, asking before it overwrites one', { skip: process.platform !== 'darwin' }, async () => {
   const fake = await fakeModel()
   let asked = 0
-  const r = await naviOnTerminal([], ['/save a.txt', 'what is here', '/save a.txt', '/save a.txt', '/save a.txt', '/save nope/b.txt', '/save .neoai', 'QUIT'], fake.config, (shown, type) => {
+  const r = await naviOnTerminal([], ['/save a.txt', 'what is here', '/save a.txt', '/save a.txt', '/save a.txt', '/save nope/b.txt', '/save .navi', 'QUIT'], fake.config, (shown, type) => {
     const seen = shown.split('overwrite?').length - 1
     // No to the first overwrite, yes to the second.
     while (asked < seen) type(asked++ === 0 ? 'n\n' : 'y\n')
@@ -575,9 +575,9 @@ test('/save writes the last answer to a file, asking before it overwrites one', 
   assert.match(r.shown, /· saved the answer \(1 line\) to a\.txt/)
   assert.match(r.shown, /· not saved/)
   assert.equal(asked, 2)
-  assert.equal(await readFile(join(r.home, 'a.txt'), 'utf8'), 'It holds .neoai.\n')
+  assert.equal(await readFile(join(r.home, 'a.txt'), 'utf8'), 'It holds .navi.\n')
   assert.match(r.shown, /Could not save to nope\/b\.txt: there is no such folder/)
-  assert.match(r.shown, /\.neoai is a folder; give a file name\./)
+  assert.match(r.shown, /\.navi is a folder; give a file name\./)
 })
 
 // CLI-38: on a terminal, --once answers the -p prompt and exits instead of asking for more.
@@ -587,7 +587,7 @@ test('--once answers on a terminal and gives the terminal back', { skip: process
   const r = await naviOnTerminal(['--once', '-p', 'what is here'], [], fake.config, (shown) => (shown.includes('\x1b[?2004l') ? 'end' : undefined))
   fake.close()
   assert.equal(r.code, 0, JSON.stringify(r.shown))
-  assert.match(r.shown, /It holds \.neoai\./)
+  assert.match(r.shown, /It holds \.navi\./)
   assert.doesNotMatch(r.shown, /navi>/)
 })
 
@@ -652,11 +652,11 @@ test('--session keeps one conversation by name, and NAVI_RECENT is told before t
   const asked = fake.bodies.at(-1).messages.filter((m: any) => m.role === 'user').at(-1).content
   assert.equal(asked, `(navi: the user ran these in their shell since you last answered, oldest first, each with its directory and how it ended:\n${recent})\n\nwhy did that fail`)
   // Kept by name: the directory's own conversation was never made.
-  assert.equal((await readdir(join(home, '.neoai', 'sessions'))).length, 1)
+  assert.equal((await readdir(join(home, '.navi', 'sessions'))).length, 1)
   const plain = await navi(['-p', 'what is here'], { config: fake.config, home, quiet: false })
   assert.doesNotMatch(plain.stderr, /continuing/)
   // The ledger took what was asked, not the note.
-  const ledger = (await readFile(join(home, '.neoai', 'ledger.jsonl'), 'utf8')).trim().split('\n').map((l) => JSON.parse(l))
+  const ledger = (await readFile(join(home, '.navi', 'ledger.jsonl'), 'utf8')).trim().split('\n').map((l) => JSON.parse(l))
   assert.equal(ledger[1].promptChars, 'why did that fail'.length)
   // CLI-42: where the output is, and that it is data.
   await navi(['--session', 'sh1', '-p', 'what did it print'], { config: fake.config, home, env: { NAVI_SHELL_INDEX: '/tmp/neosh-rec-1/index.txt' } })

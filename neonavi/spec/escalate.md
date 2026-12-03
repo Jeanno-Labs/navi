@@ -4,7 +4,7 @@ Local first: a turn starts on the configured chain (MOD-5), usually a free
 model on this computer, and is handed to a stronger model only when it
 struggles, without losing what was done.
 
-- ESC-1: `"escalate": <spec>` in `~/.neoai/config.json` names the model to
+- ESC-1: `"escalate": <spec>` in `~/.navi/config.json` names the model to
   hand a struggling turn to, in the same form as `model` (MOD-1 to MOD-4),
   resolved the same way, the first time a turn needs it. Unset, nothing
   escalates.

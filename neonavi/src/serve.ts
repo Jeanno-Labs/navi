@@ -487,7 +487,7 @@ export function serveHandler(chain: Entry[], d: ServeDeps, o: { jobs?: JobsOptio
       if (j && (path === '/jobs' || path.startsWith('/jobs/'))) {
         if (!bearer(req, j.token)) {
           via = 'refused: no token'
-          return error(res, 401, 'Jobs need the token in ~/.neoai/serve-token, as Authorization: Bearer <token>.', 'authentication_error')
+          return error(res, 401, 'Jobs need the token in ~/.navi/serve-token, as Authorization: Bearer <token>.', 'authentication_error')
         }
         return await jobsRoute(req, res, path, j)
       }
@@ -495,7 +495,7 @@ export function serveHandler(chain: Entry[], d: ServeDeps, o: { jobs?: JobsOptio
       if (j && (path === '/memory' || path.startsWith('/memory/'))) {
         if (!bearer(req, j.token)) {
           via = 'refused: no token'
-          return error(res, 401, 'Memory needs the token in ~/.neoai/serve-token, as Authorization: Bearer <token>.', 'authentication_error')
+          return error(res, 401, 'Memory needs the token in ~/.navi/serve-token, as Authorization: Bearer <token>.', 'authentication_error')
         }
         return await memoryRoute(req, res, path, j)
       }
@@ -503,7 +503,7 @@ export function serveHandler(chain: Entry[], d: ServeDeps, o: { jobs?: JobsOptio
       if (j && (path === '/settings' || path.startsWith('/settings/'))) {
         if (!bearer(req, j.token)) {
           via = 'refused: no token'
-          return error(res, 401, 'Settings need the token in ~/.neoai/serve-token, as Authorization: Bearer <token>.', 'authentication_error')
+          return error(res, 401, 'Settings need the token in ~/.navi/serve-token, as Authorization: Bearer <token>.', 'authentication_error')
         }
         return await settingsRoute(req, res, path, j)
       }
@@ -511,14 +511,14 @@ export function serveHandler(chain: Entry[], d: ServeDeps, o: { jobs?: JobsOptio
       if (j?.schedules && (path === '/schedules' || path.startsWith('/schedules/'))) {
         if (!bearer(req, j.token)) {
           via = 'refused: no token'
-          return error(res, 401, 'Schedules need the token in ~/.neoai/serve-token, as Authorization: Bearer <token>.', 'authentication_error')
+          return error(res, 401, 'Schedules need the token in ~/.navi/serve-token, as Authorization: Bearer <token>.', 'authentication_error')
         }
         return await schedulesRoute(req, res, path, j, j.schedules)
       }
       // JOB-10: on the tailnet the model endpoints need the token too.
       if (o.remote && !(j && bearer(req, j.token))) {
         via = 'refused: no token'
-        return error(res, 401, 'From another device, navi serve needs the token in ~/.neoai/serve-token as the API key.', 'authentication_error')
+        return error(res, 401, 'From another device, navi serve needs the token in ~/.navi/serve-token as the API key.', 'authentication_error')
       }
     } catch (e) {
       if (!res.headersSent) return error(res, 500, e instanceof Error ? e.message : String(e), 'server_error')
@@ -566,7 +566,7 @@ export async function listen(chain: Entry[], d: ServeDeps, port = DEFAULT_PORT, 
 }
 
 const run = promisify(execFile)
-export const AGENT = 'dev.neoai.navi-serve'
+export const AGENT = 'dev.navi.serve'
 
 const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 

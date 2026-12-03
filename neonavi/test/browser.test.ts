@@ -214,7 +214,7 @@ test('with no browser, the tools say how to get one', async () => {
   const empty = await mkdtemp(join(tmpdir(), 'navi-nobrowser-'))
   try {
     // A configured one that is not there is named, rather than another started in its place.
-    const missing = '"browser": { "executable" } in ~/.neoai/config.json names /nowhere/chrome, which does not exist.'
+    const missing = '"browser": { "executable" } in ~/.navi/config.json names /nowhere/chrome, which does not exist.'
     await assert.rejects(findBrowser('/nowhere/chrome'), { message: missing })
     const tab = makeTab({ home: empty, executable: '/nowhere/chrome' })
     assert.equal(await tab.open('https://example.com'), `could not open https://example.com: ${missing}`)

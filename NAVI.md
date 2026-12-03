@@ -24,8 +24,8 @@ The ordered list is `neonavi/TODO.md`.
 
 ## Layout
 
-Configuration lives in `~/.neoai/config.json`; `config.example.json` here shows
-the shape. Conversation history sits beside it in `~/.neoai/sessions/`.
+Configuration lives in `~/.navi/config.json`; `config.example.json` here shows
+the shape. Conversation history sits beside it in `~/.navi/sessions/`.
 
 TypeScript, ESM, npm workspaces. Tests are `node:test` via `tsx`; `npm test`
 and `npm run typecheck` run across all packages.

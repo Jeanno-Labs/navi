@@ -168,13 +168,13 @@ export function readsAsRepeat(prompt: string, before: string): boolean {
 
 const MAX_BYTES = 5 * 1024 * 1024
 
-export const ledgerFile = (home: string) => join(home, '.neoai', 'ledger.jsonl')
+export const ledgerFile = (home: string) => join(home, '.navi', 'ledger.jsonl')
 
 /** Adds one turn (LED-1); never throws (LED-4). */
 export async function record(home: string, entry: LedgerEntry | UndoneEntry): Promise<void> {
   const file = ledgerFile(home)
   try {
-    await mkdir(join(home, '.neoai'), { recursive: true, mode: 0o700 })
+    await mkdir(join(home, '.navi'), { recursive: true, mode: 0o700 })
     await appendFile(file, `${JSON.stringify(entry)}\n`, { mode: 0o600 })
     // A file made before by something with a looser umask is tightened too.
     await chmod(file, 0o600)

@@ -8,7 +8,7 @@ has to look at the whole page again to see what happened.
 ## The browser
 
 - BRW-1: navi's browser is its own Chromium window with its own profile in
-  `~/.neoai/browser`, separate from every browser the user browses with:
+  `~/.navi/browser`, separate from every browser the user browses with:
   navi never opens, reads or drives those. The user signs in to sites there
   once, with `navi browser` (BRW-12), and navi uses those logins from then on.
 - BRW-2: It is started on first use and stays open when navi exits, so a
@@ -26,7 +26,7 @@ has to look at the whole page again to see what happened.
   that process runs on navi's profile. A fresh one is then started, so the
   tool that found it works; the next tools do not wait again.
 - BRW-4: It runs the browser `"browser": { "executable": "<path>" }` in
-  `~/.neoai/config.json` names, else the Chromium navi installs (BRW-12), else
+  `~/.navi/config.json` names, else the Chromium navi installs (BRW-12), else
   Google Chrome when installed. With none, a browser tool answers that there
   is no browser and how to install one; a configured one that does not exist
   is named as such, and nothing else is started or installed in its place.
@@ -168,7 +168,7 @@ has to look at the whole page again to see what happened.
 
 ## Settings
 
-- BRW-13: `"browser": false` in `~/.neoai/config.json` removes the browser
+- BRW-13: `"browser": false` in `~/.navi/config.json` removes the browser
   tools, and so does `"web_search": false` (TL-30). The tools are also left
   out when a front end does not ask for them.
 

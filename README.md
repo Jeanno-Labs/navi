@@ -95,7 +95,7 @@ Releases: push a `raycast-v<version>` tag and CI (`.github/workflows/raycast-rel
 builds with `jackins/raycast/scripts/dist.sh` and attaches `navi-raycast.tar.gz` to a GitHub release.
 
 The model that answered is shown in each view. To change it, run **Set Up Navi** in Raycast or
-`navi setup` in a terminal: both save to `~/.neoai/config.json`, so the CLI and Raycast always agree.
+`navi setup` in a terminal: both save to `~/.navi/config.json`, so the CLI and Raycast always agree.
 
 ### Development
 
@@ -104,8 +104,8 @@ npm test            # every package
 npm run typecheck
 ```
 
-Configuration lives in `~/.neoai/config.json` (see [`config.example.json`](config.example.json)); conversation
-history sits beside it in `~/.neoai/sessions/`. More detail in [NAVI.md](NAVI.md).
+Configuration lives in `~/.navi/config.json` (see [`config.example.json`](config.example.json)); conversation
+history sits beside it in `~/.navi/sessions/`. More detail in [NAVI.md](NAVI.md).
 
 ## License
 

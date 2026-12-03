@@ -14,8 +14,8 @@ const noModels: ServeDeps = { route: async () => null, why: async () => 'none', 
 async function serve() {
   const home = await mkdtemp(join(tmpdir(), 'ray-jobs-'))
   const token = 'r'.repeat(64)
-  await mkdir(join(home, '.neoai'), { recursive: true })
-  await writeFile(join(home, '.neoai', 'serve-token'), `${token}\n`)
+  await mkdir(join(home, '.navi'), { recursive: true })
+  await writeFile(join(home, '.navi', 'serve-token'), `${token}\n`)
   let down = true
   const jobs = await makeJobs({
     home,
@@ -87,8 +87,8 @@ test('RAY-17: no navi serve, or no token, is said as not running, and no token i
   const home = await mkdtemp(join(tmpdir(), 'ray-jobs-'))
   await assert.rejects(jobsClient({ home, port: 1 }).list(), NotServing)
   await assert.equal((await readdir(home)).length, 0)
-  await mkdir(join(home, '.neoai'))
-  await writeFile(join(home, '.neoai', 'serve-token'), 'x'.repeat(64))
+  await mkdir(join(home, '.navi'))
+  await writeFile(join(home, '.navi', 'serve-token'), 'x'.repeat(64))
   await assert.rejects(jobsClient({ home, port: 1 }).list(), NotServing)
 })
 

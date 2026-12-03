@@ -279,8 +279,8 @@ test('JOB-23: a queued job shows as queued, and Stop takes it out', { skip }, as
 
 test('MEM-13: the phone shows what navi remembers, adds a fact and forgets one', { skip }, async (t) => {
   const home = await mkdtemp(join(tmpdir(), 'navi-phone-'))
-  await mkdir(join(home, '.neoai'), { recursive: true })
-  await writeFile(join(home, '.neoai', 'memory.md'), '- Keeps bees\n')
+  await mkdir(join(home, '.navi'), { recursive: true })
+  await writeFile(join(home, '.navi', 'memory.md'), '- Keeps bees\n')
   const jobs = await makeJobs({ home, start: async () => { throw new Error('unused') }, notify: () => {} })
   const token = '7'.repeat(64)
   const [server] = await listen([], noModels, 0, { jobs: { jobs, token, directories: async () => [home], home } })
@@ -301,7 +301,7 @@ test('MEM-13: the phone shows what navi remembers, adds a fact and forgets one',
   assert.equal(await page.getByPlaceholder('Something navi should know about you').inputValue(), '')
   await page.getByRole('button', { name: 'Forget Keeps bees' }).click()
   await page.locator('.fact', { hasText: 'Keeps bees' }).waitFor({ state: 'detached' })
-  assert.equal(await readFile(join(home, '.neoai', 'memory.md'), 'utf8'), '- Prefers metric units\n')
+  assert.equal(await readFile(join(home, '.navi', 'memory.md'), 'utf8'), '- Prefers metric units\n')
   // A refused fact says why, and stays in the box to fix.
   await page.getByPlaceholder('Something navi should know about you').fill('prefers METRIC units')
   await page.getByRole('button', { name: 'Remember' }).click()
@@ -724,8 +724,8 @@ test('PSH-17: an approval of a browser action shows the page, full size on a tap
 
 test('JOB-40: the phone shows what the Mac and the phone are told, and sets each', { skip }, async (t) => {
   const home = await mkdtemp(join(tmpdir(), 'navi-phone-'))
-  const file = join(home, '.neoai', 'config.json')
-  await mkdir(join(home, '.neoai'), { recursive: true })
+  const file = join(home, '.navi', 'config.json')
+  await mkdir(join(home, '.navi'), { recursive: true })
   await writeFile(file, JSON.stringify({ model: 'm' }))
   const jobs = await makeJobs({ home, start: async () => { throw new Error('unused') }, notify: () => {} })
   const token = '8'.repeat(64)

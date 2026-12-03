@@ -21,7 +21,7 @@ every so often. A morning brief, a page watched every hour.
   one: when it starts again a schedule that is due runs once, unless it was
   due more than 12 hours before, which is skipped (a morning brief does not
   arrive at midnight).
-- SCH-5: Schedules are kept in `~/.neoai/schedules.json` (0600, in a 0700
+- SCH-5: Schedules are kept in `~/.navi/schedules.json` (0600, in a 0700
   directory) with when each last ran, so they survive navi serve
   restarting.
 - SCH-6: navi serve looks for due schedules at least every 30 seconds.

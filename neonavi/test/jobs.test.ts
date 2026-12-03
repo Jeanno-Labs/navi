@@ -268,8 +268,8 @@ test('the token is 64 hex characters, private, and the same each time', async ()
   const token = await serveToken(home)
   assert.match(token, /^[0-9a-f]{64}$/)
   assert.equal(await serveToken(home), token)
-  assert.equal((await stat(join(home, '.neoai', 'serve-token'))).mode & 0o777, 0o600)
-  await writeFile(join(home, '.neoai', 'serve-token'), 'not a token')
+  assert.equal((await stat(join(home, '.navi', 'serve-token'))).mode & 0o777, 0o600)
+  await writeFile(join(home, '.navi', 'serve-token'), 'not a token')
   assert.notEqual(await serveToken(home), token)
 })
 
@@ -640,8 +640,8 @@ test('the jobs allowed at once is 2 unless the config gives a whole number from 
 test('what the Mac and the phone are told can be read and set through the API, with the token', async () => {
   const { jobs, home } = await setup()
   const token = 's'.repeat(64)
-  const file = join(home, '.neoai', 'config.json')
-  await mkdir(join(home, '.neoai'), { recursive: true })
+  const file = join(home, '.navi', 'config.json')
+  await mkdir(join(home, '.navi'), { recursive: true })
   await writeFile(file, JSON.stringify({ model: 'm' }))
   const [server] = await listen([], noModels, 0, { jobs: { jobs, token, directories: async () => [home], home } })
   const call = (body?: unknown, auth = true) =>
@@ -694,7 +694,7 @@ test('memory can be read, added to and forgotten through the API, with the token
     const gone = await call('/memory/forget', { fact: 'Keeps bees' })
     assert.deepEqual((await gone.json()).facts, ['Keeps bees and chickens'])
     assert.equal((await call('/memory/forget', { fact: 'Keeps bees' })).status, 404)
-    assert.equal(await readFile(join(home, '.neoai', 'memory.md'), 'utf8'), '- Keeps bees and chickens\n')
+    assert.equal(await readFile(join(home, '.navi', 'memory.md'), 'utf8'), '- Keeps bees and chickens\n')
   } finally {
     server.close()
   }

@@ -53,7 +53,7 @@ test('RAY-14: redo brings the change back and makes it undoable again', async ()
 
 test('RAY-13: with the ledger off, an undo is not counted', async () => {
   const { home, dir } = await setUp()
-  await writeFile(join(home, '.neoai', 'config.json'), JSON.stringify({ ledger: false }))
+  await writeFile(join(home, '.navi', 'config.json'), JSON.stringify({ ledger: false }))
   await undoLast(home, dir)
   assert.deepEqual(await readUndone(home), [])
 })

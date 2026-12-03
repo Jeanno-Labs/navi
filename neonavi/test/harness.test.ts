@@ -253,7 +253,7 @@ test('a declined fact is not remembered', async () => {
   const result = events.find((e) => e.type === 'tool-result') as any
   assert.match(String(result.output), /declined.*Do not ask again/)
   const home = h.system.match(/The working directory is (\S+)/)![1]
-  await assert.rejects(readFile(join(home, '.neoai', 'memory.md'), 'utf8'))
+  await assert.rejects(readFile(join(home, '.navi', 'memory.md'), 'utf8'))
 })
 
 // UND-1, UND-6, UND-7: the harness records what a turn wrote and ran, and the next turn hears of an undo.
@@ -282,8 +282,8 @@ test('a turn is recorded for undo, and an undo is told to the next turn', async 
 test('"memory": false means no remember tool and no memory in the prompt', async () => {
   const model = fake([[...text('t', 'hi'), finish('stop')]])
   const cwd = await mkdtemp(join(tmpdir(), 'navi-h-'))
-  await mkdir(join(cwd, '.neoai'))
-  await writeFile(join(cwd, '.neoai', 'memory.md'), '- Keeps bees\n')
+  await mkdir(join(cwd, '.navi'))
+  await writeFile(join(cwd, '.navi', 'memory.md'), '- Keeps bees\n')
   const h = await createHarness({ model, contextWindow: 100_000, cwd, home: cwd, config: { web_search: false, memory: false } })
   await collect(h.session().turn('hi'))
   const sent = model.doStreamCalls[0]
@@ -625,7 +625,7 @@ test('an "always" answer is kept for the session and in the config file, for tha
   assert.ok(events.some((e) => e.type === 'remembered' && e.command === 'echo risky' && !e.problem))
   assert.ok(events.some((e) => e.type === 'auto-approved' && e.command === 'echo risky' && e.allowed))
   const home = h.system.match(/The working directory is (\S+)/)![1]
-  const saved = JSON.parse(await read(join(home, '.neoai', 'config.json'), 'utf8'))
+  const saved = JSON.parse(await read(join(home, '.navi', 'config.json'), 'utf8'))
   assert.deepEqual(saved.allow, ['echo risky'])
 })
 
@@ -633,8 +633,8 @@ test('an "always" answer is kept for the session and in the config file, for tha
 test('an "always" that cannot be saved is said to be for this session only', async () => {
   const { mkdtemp, mkdir, writeFile, readFile: read } = await import('node:fs/promises')
   const home = await mkdtemp(join(tmpdir(), 'navi-home-'))
-  await mkdir(join(home, '.neoai'))
-  await writeFile(join(home, '.neoai', 'config.json'), '{ not json')
+  await mkdir(join(home, '.navi'))
+  await writeFile(join(home, '.navi', 'config.json'), '{ not json')
   const asked: string[] = []
   const model = fake([
     [call('c1', 'run_shell', { command: 'echo risky' }), finish('tool-calls')],
@@ -646,7 +646,7 @@ test('an "always" that cannot be saved is said to be for this session only', asy
   assert.deepEqual(asked, ['echo risky'])
   const r = events.find((e) => e.type === 'remembered')
   assert.ok(r?.type === 'remembered' && /not valid JSON/.test(r.problem ?? ''), JSON.stringify(r))
-  assert.equal(await read(join(home, '.neoai', 'config.json'), 'utf8'), '{ not json')
+  assert.equal(await read(join(home, '.navi', 'config.json'), 'utf8'), '{ not json')
 })
 
 // HAR-2, TL-42: what is said about a call comes after the call itself, without waiting.
@@ -803,7 +803,7 @@ test('browser tools come only with a browser, on, and one tab per session', asyn
 })
 
 const ledgerOf = async (cwd: string) =>
-  (await readFile(join(cwd, '.neoai', 'ledger.jsonl'), 'utf8').catch(() => ''))
+  (await readFile(join(cwd, '.navi', 'ledger.jsonl'), 'utf8').catch(() => ''))
     .split('\n')
     .filter(Boolean)
     .map((l) => JSON.parse(l))
@@ -919,14 +919,14 @@ test("with route set to the ledger, a kind of turn the first model does badly st
   const past = (model: string, kind: string, bad: boolean, extra = {}) =>
     JSON.stringify({ at: new Date().toISOString(), front: 'cli', model: bad ? 'big on Cloud' : model, local: true, ms: 1, steps: 1, tools: {}, toolErrors: 0, declined: 0,
       promptChars: 9, attachments: 0, outcome: 'answered', kind, ...(bad && { escalated: { from: model, reason: 'it gave no answer' } }), ...extra })
-  await mkdir(join(home, '.neoai'), { recursive: true })
+  await mkdir(join(home, '.navi'), { recursive: true })
   // Changes: 3 of 5 went badly. Questions: 1 of 5. Routed turns are not small's own.
   const lines = [
     ...[true, true, false, true, false].map((b) => past('small', 'change', b)),
     ...[false, false, true, false, false].map((b) => past('small', 'ask', b)),
     ...Array.from({ length: 5 }, () => past('small', 'ask', true, { escalated: { from: 'small', reason: 'x', routed: true } })),
   ]
-  await writeFile(join(home, '.neoai', 'ledger.jsonl'), `${lines.join('\n')}\n`)
+  await writeFile(join(home, '.navi', 'ledger.jsonl'), `${lines.join('\n')}\n`)
   const run = async (prompt: string, config: HarnessConfig) => {
     const first = fake([[...text('t', 'Small did it.'), finish('stop')]])
     const up = stronger()

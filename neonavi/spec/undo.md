@@ -6,7 +6,7 @@ Putting files back the way they were before navi's last turn changed them.
 
 - UND-1: Each file navi writes with write_file or edit_file is recorded with
   what it held before (or that it did not exist) and what navi wrote, as the
-  change is made, in `~/.neoai/undo/<key>.json` for the working directory
+  change is made, in `~/.navi/undo/<key>.json` for the working directory
   (keyed as sessions are, SES-1). The directory is 0700 and the file 0600:
   it holds file contents.
 - UND-2: Changes are grouped by the turn that made them, with the turn's

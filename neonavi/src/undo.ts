@@ -35,7 +35,7 @@ interface Kept {
 
 /** Keyed as a session is (SES-1). */
 export const undoFile = (home: string, cwd: string) =>
-  join(home, '.neoai', 'undo', `${createHash('sha256').update(cwd).digest('hex').slice(0, 16)}.json`)
+  join(home, '.navi', 'undo', `${createHash('sha256').update(cwd).digest('hex').slice(0, 16)}.json`)
 
 async function load(home: string, cwd: string): Promise<Kept> {
   try {
@@ -50,7 +50,7 @@ async function load(home: string, cwd: string): Promise<Kept> {
 
 async function store(home: string, kept: Kept) {
   const file = undoFile(home, kept.cwd)
-  await mkdir(join(home, '.neoai', 'undo'), { recursive: true, mode: 0o700 })
+  await mkdir(join(home, '.navi', 'undo'), { recursive: true, mode: 0o700 })
   await writeFile(`${file}.tmp`, JSON.stringify(kept), { mode: 0o600 })
   await rename(`${file}.tmp`, file)
   await chmod(file, 0o600)

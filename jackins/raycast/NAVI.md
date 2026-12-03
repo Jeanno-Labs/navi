@@ -30,7 +30,7 @@ primary and fallback slots and which one answers, then Providers (key in a
 password field, checked by the core, then recommended models and All
 Models…), Local (models by id, help, Check Again) and Custom (an Add Endpoint
 form). After a change it asks the model a test question. Choices are saved to
-`~/.neoai/config.json`, shared with the CLI; the extension has no model
+`~/.navi/config.json`, shared with the CLI; the extension has no model
 preference. When no model answers, every command offers Set Up Navi first —
 the views with a Set Up Navi action, the no-view commands by opening it.
 

@@ -31,7 +31,7 @@ falls back the same way.
 - SRV-7: Any other path is a 404 in OpenAI's error shape. navi serve also
   runs jobs, under `/jobs` (JOB-7).
 - SRV-8: On macOS, `navi serve --install [--port N] [--tailnet]` keeps it running: a
-  LaunchAgent (`dev.neoai.navi-serve`) starts it now and at every login and
+  LaunchAgent (`dev.navi.serve`) starts it now and at every login and
   restarts it if it stops, logging to `~/Library/Logs/navi-serve.log`. It
   runs the `navi` found on PATH, so updating navi updates it once restarted;
   installing again replaces it. A provider key only exported in the shell is not seen

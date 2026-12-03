@@ -11,16 +11,16 @@
 #
 # The command is a small launcher in ~/.local/bin (override with NAVI_BIN_DIR)
 # that runs navi through the checkout's own tsx, so Bun is not required. Piped
-# from curl, the checkout is cloned to ~/.local/share/neoai (NEOAI_SRC).
+# from curl, the checkout is cloned to ~/.local/share/navi (NAVI_SRC).
 set -eu
 
-repo_url=${NEOAI_REPO:-https://github.com/Jeanno-Labs/navi.git}
-src_dir=${NEOAI_SRC:-"$HOME/.local/share/neoai"}
+repo_url=${NAVI_REPO:-https://github.com/Jeanno-Labs/navi.git}
+src_dir=${NAVI_SRC:-"$HOME/.local/share/navi"}
 bin_dir=${NAVI_BIN_DIR:-"$HOME/.local/bin"}
 target="$bin_dir/navi"
 # Written into the launcher and the clone, so we only replace or remove our own.
-marker="# installed by neoai/neonavi/install.sh"
-clone_marker="$src_dir/.git/neoai-install"
+marker="# installed by navi/neonavi/install.sh"
+clone_marker="$src_dir/.git/navi-install"
 
 say() { printf '%s\n' "$*"; }
 fail() { printf 'install.sh: %s\n' "$*" >&2; exit 1; }
@@ -63,9 +63,9 @@ else
     say "Updating ${src_dir}…"
     git -C "$src_dir" pull --ff-only --quiet || fail "could not update $src_dir"
   elif [ -e "$src_dir" ]; then
-    fail "$src_dir already exists and was not cloned by this script. Remove it, or set NEOAI_SRC."
+    fail "$src_dir already exists and was not cloned by this script. Remove it, or set NAVI_SRC."
   else
-    say "Downloading neoai to ${src_dir}…"
+    say "Downloading navi to ${src_dir}…"
     mkdir -p "$(dirname "$src_dir")"
     git clone --depth 1 --quiet "$repo_url" "$src_dir" || fail "could not clone $repo_url"
     touch "$clone_marker"

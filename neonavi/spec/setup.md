@@ -3,7 +3,7 @@
     navi setup [--check]
 
 Gets someone with no model and no config to a working answer, without editing
-JSON by hand. Everything it writes goes to `~/.neoai/config.json`.
+JSON by hand. Everything it writes goes to `~/.navi/config.json`.
 
 - SET-23: Setup is one core with two front ends: `navi setup` in the terminal
   and the Raycast jack-in's Set Up Navi command (`jackins/raycast/spec.md`).

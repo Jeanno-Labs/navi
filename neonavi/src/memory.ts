@@ -11,8 +11,8 @@ export const MAX_FACT = 300
 /** The user's facts, or with `project` (its root) that project's (MEM-14). */
 export const memoryFile = (home: string, project?: string) =>
   project
-    ? join(home, '.neoai', 'memory', `${createHash('sha256').update(project).digest('hex').slice(0, 16)}.md`)
-    : join(home, '.neoai', 'memory.md')
+    ? join(home, '.navi', 'memory', `${createHash('sha256').update(project).digest('hex').slice(0, 16)}.md`)
+    : join(home, '.navi', 'memory.md')
 
 /**
  * The project a directory is in (MEM-14): the repository around it, or the

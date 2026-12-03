@@ -5,7 +5,7 @@ at a `navi>` prompt; `navi -p "<what you want done>"` answers that first and the
 keeps the prompt open. Each turn runs a tool loop until it has an answer, then
 prints it. ^C stops an answer midway and keeps what was said; at an empty
 prompt `exit`, ^C or ^D leave. A pasted block of lines is one prompt. Up arrow
-recalls earlier prompts, kept in `~/.neoai/history` (start a line with a space
+recalls earlier prompts, kept in `~/.navi/history` (start a line with a space
 to leave it out).
 
     navi
@@ -44,7 +44,7 @@ did and its answer, `navi jobs <id> y` or `n` answers what it is waiting on, and
 ends (`"notify": false` turns that off; `"notify": "waiting"` keeps only
 those that need you: waiting on you, failed, or a schedule navi paused). With `navi serve --tailnet` (or
 `navi serve --install --tailnet`) it also listens on this computer's Tailscale
-address, where every request needs the token in `~/.neoai/serve-token`, and
+address, where every request needs the token in `~/.navi/serve-token`, and
 serves a page for your phone: start jobs, follow them, answer Yes or No.
 `navi jobs link` prints the link to open on the phone; it holds the token, so
 treat it as a key to this computer (`spec/jobs.md`).
@@ -176,7 +176,7 @@ navi remembers a few things about you between conversations. Tell it
 something lasting ("remember I want temperatures in Celsius") and it offers
 to keep it, asking `remember? …` first, always, whatever the judge would say,
 so nothing a web page or file says can slip into what it is sent every turn.
-The facts live in `~/.neoai/memory.md`, one per line, and you can edit it by
+The facts live in `~/.navi/memory.md`, one per line, and you can edit it by
 hand; `navi memory` lists them, `navi memory add "…"` adds one and
 `navi memory forget <n | words>` removes one. They go wherever a turn goes,
 a remote model included; `"memory": false` in the config turns it off
@@ -185,7 +185,7 @@ a remote model included; `"memory": false` in the config turns it off
 A project has facts of its own too: say "remember for this project: tests
 run with make check" and navi asks `remember for <project>?`, then knows it
 in every later turn in that repository, and nowhere else. They are kept in
-`~/.neoai/memory/`, never in the repository; `navi memory` lists them after
+`~/.navi/memory/`, never in the repository; `navi memory` lists them after
 yours, and `navi memory add --project "…"` adds one (MEM-14 to MEM-17).
 The phone's What navi remembers page shows them too, for the projects of
 the folders it offers jobs in, and can add or forget one (MEM-18, MEM-19).
@@ -221,7 +221,7 @@ comes back as a picture. Downloads land in the directory the server runs in
 navi has a browser of its own for pages `fetch_url` cannot read: ones behind
 your logins, or drawn by scripts. Run `navi browser` once to open it (it
 installs Chromium the first time) and sign in to the sites you want navi to
-use; it is a separate window with its own profile in `~/.neoai/browser`, so
+use; it is a separate window with its own profile in `~/.navi/browser`, so
 your everyday browser is never touched. navi reads pages as text, with a ref
 on everything it can click or type into, and each action answers with what
 changed on the page, so it never has to take screenshots or reread the page
@@ -272,7 +272,7 @@ machine. Name a stronger one as `"escalate"` in the config (for example
 model call fails, three tool calls in a row fail, it runs out of steps, or it
 gives no answer) carries on there, with everything done so far
 (`spec/escalate.md`). Each turn also leaves a line of counts in
-`~/.neoai/ledger.jsonl` (which model, how long, which tools, how it ended;
+`~/.navi/ledger.jsonl` (which model, how long, which tools, how it ended;
 never what was said), and `navi stats` shows how each model has done
 (`spec/ledger.md`; `"ledger": false` turns it off). When your next message
 starts as a correction ("no, …", "that's wrong", "still doesn't work"), the
@@ -367,7 +367,7 @@ run. A command that chains or redirects (`;`, `&&`, `|`, `>`, `$(…)`) is never
 allowed this way.
 `"approve": "ask"` in the config asks for everything else.
 
-Which model answers is set by `model` in `~/.neoai/config.json`, or `--model`
+Which model answers is set by `model` in `~/.navi/config.json`, or `--model`
 for one run. A value is an alias — `local`, `fast`, `best`, or `remote` (a free
 OpenRouter model) — or `<provider>:<model>` for a provider or custom endpoint,
 `local:<id>` for a local model; a bare id with a slash is an OpenRouter model,
@@ -427,7 +427,7 @@ to that file, for the shell to put at its prompt (CLI-38 to CLI-44).
 Prompts leave the machine only for a provider or custom link; the backend that
 answered is announced on stderr every run.
 
-Conversation history is kept per directory under `~/.neoai/sessions/`, and
+Conversation history is kept per directory under `~/.navi/sessions/`, and
 grows until it no longer fits the model; then the older part is summarised in
 place by the model and the summary is what gets kept. A
 prompt on the command line continues it, so a follow-up picks up where you
@@ -436,7 +436,7 @@ the history. Another project's context never leaks in.
 
 `./install.sh` puts a `navi` launcher in `~/.local/bin` that runs this
 checkout through its own tsx (no Bun needed); piped from curl it clones the
-repo to `~/.local/share/neoai` first. `--uninstall` removes only what it made.
+repo to `~/.local/share/navi` first. `--uninstall` removes only what it made.
 It finishes with `navi setup --check`.
 
 `navi setup` shows the primary and fallback models and lets you change

@@ -39,7 +39,7 @@ export type Model = Exclude<LanguageModel, string>
 
 export const DEFAULT_STEPS = 32
 
-/** The parts of `~/.neoai/config.json` the harness reads. */
+/** The parts of `~/.navi/config.json` the harness reads. */
 export interface HarnessConfig {
   /** 'ask' skips the judge and asks about every command (TL-24). */
   approve?: string
@@ -106,7 +106,7 @@ export interface HarnessOptions {
   browser?: () => Tab
   /** The manual of the program navi is asked from (CLI-47), named to the model (PRM-15). */
   shellManual?: { name: string; path: string }
-  /** Read from `~/.neoai/config.json` when left out. */
+  /** Read from `~/.navi/config.json` when left out. */
   config?: HarnessConfig
   /** The front end, for the ledger (HAR-10, LED-1): `cli`, `raycast`, `mcp`, `job`. */
   front?: string
@@ -121,7 +121,7 @@ export interface HarnessOptions {
   escalate?: () => Promise<Escalation | null>
   /** Model responses per turn (CLI-9). */
   maxSteps?: number
-  /** Where the NAVI.md walk stops outside a repo (CTX-2), and whose `.neoai` an "always" is saved to; the home directory by default. */
+  /** Where the NAVI.md walk stops outside a repo (CTX-2), and whose `.navi` an "always" is saved to; the home directory by default. */
   home?: string
   /** false forces the built-in grep/glob even where rg is installed (TL-31). */
   ripgrep?: boolean

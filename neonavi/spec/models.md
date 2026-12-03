@@ -1,6 +1,6 @@
 # Models
 
-Which model answers comes from `model` in `~/.neoai/config.json`, overridden by
+Which model answers comes from `model` in `~/.navi/config.json`, overridden by
 `--model` for one run. Both take the same values.
 
 ## Spec values
@@ -109,7 +109,7 @@ Which model answers comes from `model` in `~/.neoai/config.json`, overridden by
   interactive session) looks again once the user has started the server or
   saved the key it lacked.
 - MOD-23: What is remembered (MOD-22) holds only while the config file
-  (`~/.neoai/config.json`, where links' endpoints and keys are kept) is as
+  (`~/.navi/config.json`, where links' endpoints and keys are kept) is as
   it was: once it changes, the next resolution looks afresh, so a
   long-running navi follows a new endpoint, key or model without a restart.
 - MOD-8: A local link fails when no server is reachable or launchable, or the

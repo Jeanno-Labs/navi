@@ -105,7 +105,7 @@ export function watchPrompt(prompt: string, news: string): string {
 }
 const LATE = 12 * 60 * 60 * 1000
 
-export const schedulesFile = (home: string) => join(home, '.neoai', 'schedules.json')
+export const schedulesFile = (home: string) => join(home, '.navi', 'schedules.json')
 
 /** What is wrong with a schedule's when, or nothing (SCH-1). */
 export function checkWhen(w: When): string | undefined {
@@ -170,7 +170,7 @@ export async function makeSchedules(d: ScheduleDeps): Promise<Schedules> {
     const copy = JSON.stringify(all, null, 2)
     writes = writes.then(async () => {
       try {
-        await mkdir(join(d.home, '.neoai'), { recursive: true, mode: 0o700 })
+        await mkdir(join(d.home, '.navi'), { recursive: true, mode: 0o700 })
         await writeFile(`${file}.tmp`, copy, { mode: 0o600 })
         await rename(`${file}.tmp`, file)
         await chmod(file, 0o600)

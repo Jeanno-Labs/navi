@@ -5,7 +5,7 @@ model does which work well (and, later, route by it). It holds counts, never
 what was said.
 
 - LED-1: Every turn a front end runs (HAR-2) adds one line
-  to `~/.neoai/ledger.jsonl`: when it ended, the front end (`cli`, `raycast`,
+  to `~/.navi/ledger.jsonl`: when it ended, the front end (`cli`, `raycast`,
   `mcp`, `job`), the model that answered as the front end names it (backend
   and model id), whether prompts stayed on this computer, how long the turn
   took, how many model steps it used, each tool by name with how many times
@@ -19,7 +19,7 @@ what was said.
 - LED-4: The file is created 0600 in a 0700 directory. Past 5 MB its older
   half is dropped. A line that cannot be written, or read back, is skipped,
   never an error for the turn or the reader.
-- LED-5: `"ledger": false` in `~/.neoai/config.json` writes nothing.
+- LED-5: `"ledger": false` in `~/.navi/config.json` writes nothing.
 - LED-6: `navi stats [--days N]` summarises the last N days (30 unless
   told otherwise), one line per model, most turns first: its turns, the
   share answered, empty, failed and stopped, steps and failed tool calls per
@@ -93,7 +93,7 @@ what was said.
   counts` when none were recorded), and what they cost, estimated: free for a
   model on this computer, and for a hosted model priced in navi's table
   (Claude models, by id, whether named directly or through OpenRouter), or
-  in `prices` in `~/.neoai/config.json`, `~$0.42`. A hosted model with no
+  in `prices` in `~/.navi/config.json`, `~$0.42`. A hosted model with no
   price says `price unknown`. The most expensive comes first. `navi stats`
   shows neither tokens nor cost. A last line totals the estimate, says it is
   estimated from list prices, and how many turns have no token counts.

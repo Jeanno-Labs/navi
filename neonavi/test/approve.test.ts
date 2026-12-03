@@ -185,7 +185,7 @@ test('allowing commands at once keeps every one, and writes through a linked con
   const { tmpdir } = await import('node:os')
   const { join } = await import('node:path')
   const root = await mkdtemp(join(tmpdir(), 'navi-allow-'))
-  const dir = join(root, '.neoai')
+  const dir = join(root, '.navi')
   await mkdir(dir)
   await writeFile(join(root, 'real.json'), JSON.stringify({ approve: 'ask' }))
   await symlink(join(root, 'real.json'), join(dir, 'config.json'))

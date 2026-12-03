@@ -35,7 +35,7 @@ and to setup (`neonavi/spec/setup.md`); it adds only what Raycast needs.
 - RAY-7: When no model answers, every command says so and offers Set Up Navi
   as its primary action, instead of an error naming the chain. Below that,
   each link is listed with why it failed (MOD-21).
-- RAY-8: Model choices are saved to `~/.neoai/config.json`, shared with the
+- RAY-8: Model choices are saved to `~/.navi/config.json`, shared with the
   CLI. The extension has no model preference of its own.
 
 ## Words
@@ -78,7 +78,7 @@ and to setup (`neonavi/spec/setup.md`); it adds only what Raycast needs.
 ## Jobs
 
 - RAY-15: A Navi Jobs command lists navi serve's jobs on this computer
-  (JOB-7), through `127.0.0.1:8484` with the token in `~/.neoai/serve-token`:
+  (JOB-7), through `127.0.0.1:8484` with the token in `~/.navi/serve-token`:
   those waiting on you first, then those working, then the rest, newest
   first, each with its status and how long ago, and beside it the job: what
   it asks to do (with the diff or page), its answer, or why it failed. The

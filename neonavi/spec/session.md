@@ -1,6 +1,6 @@
 # Sessions
 
-- SES-1: History lives in `~/.neoai/sessions/<hash>.json`, where the hash is
+- SES-1: History lives in `~/.navi/sessions/<hash>.json`, where the hash is
   the first 16 hex chars of sha256 of the working directory path.
 - SES-2: One history per directory. A follow-up in the same directory continues
   it; another directory never sees it.

@@ -131,7 +131,7 @@ export interface Jobs {
 }
 
 const KEPT = 100
-export const jobsDir = (home: string) => join(home, '.neoai', 'jobs')
+export const jobsDir = (home: string) => join(home, '.navi', 'jobs')
 
 /** Whether a job holds every one of the words, in its prompt, answer, error or status, any case (JOB-30). */
 export function matches(job: Pick<Job, 'prompt' | 'status'> & { answer?: string; error?: string; asked?: string }, words: string): boolean {
@@ -447,11 +447,11 @@ export async function makeJobs(d: JobDeps): Promise<Jobs> {
 
 /** The token every jobs request needs (JOB-8), made the first time. */
 export async function serveToken(home: string): Promise<string> {
-  const file = join(home, '.neoai', 'serve-token')
+  const file = join(home, '.navi', 'serve-token')
   const had = (await readFile(file, 'utf8').catch(() => '')).trim()
   if (/^[0-9a-f]{64}$/.test(had)) return had
   const token = randomBytes(32).toString('hex')
-  await mkdir(join(home, '.neoai'), { recursive: true, mode: 0o700 })
+  await mkdir(join(home, '.navi'), { recursive: true, mode: 0o700 })
   await writeFile(file, `${token}\n`, { mode: 0o600 })
   await chmod(file, 0o600)
   return token

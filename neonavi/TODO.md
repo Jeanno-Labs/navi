@@ -330,7 +330,7 @@ its NSH items below are kept as the record, and its spec is there now.
 ## Done
 
 - [x] Interactive `navi>` loop by default; pipe mode unchanged.
-- [x] Model chain in `~/.neoai/config.json` with scoped fallback.
+- [x] Model chain in `~/.navi/config.json` with scoped fallback.
 - [x] Spec directory.
 - [x] Shell auto-approval by a model judge (safe runs, unsafe or unclear asks,
       `approve: "ask"` restores always-ask), bold prompt, spinner.

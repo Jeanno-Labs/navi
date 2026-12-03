@@ -18,7 +18,7 @@ test('each directory gets its own session file', () => {
 
 // SES-1
 test('history lives beside the config, in one app directory', () => {
-  assert.match(sessionFile('/Users/x/one', '/home'), /^\/home\/\.neoai\/sessions\//)
+  assert.match(sessionFile('/Users/x/one', '/home'), /^\/home\/\.navi\/sessions\//)
 })
 
 // SES-6: these files hold whatever navi has read: file contents, shell output. They
@@ -94,7 +94,7 @@ test('histories are listed newest first, and cleared one or all', async () => {
   await saveSession(sessionFile('/p/two', home), [msg('user', 'a'), msg('assistant', 'b')], '/p/two')
   const old = new Date(Date.now() - 3_600_000)
   await utimes(sessionFile('/p/one', home), old, old)
-  await writeFile(join(home, '.neoai', 'sessions', 'notes.txt'), 'not a session')
+  await writeFile(join(home, '.navi', 'sessions', 'notes.txt'), 'not a session')
 
   const listed = await listSessions(home)
   assert.deepEqual(listed.map((s) => [s.cwd, s.messages]), [['/p/two', 2], ['/p/one', 1]])
@@ -104,7 +104,7 @@ test('histories are listed newest first, and cleared one or all', async () => {
   assert.equal(await clearAllSessions(home), 1)
   assert.deepEqual(await listSessions(home), [])
   // Only session files are touched.
-  assert.equal(await readFile(join(home, '.neoai', 'sessions', 'notes.txt'), 'utf8'), 'not a session')
+  assert.equal(await readFile(join(home, '.navi', 'sessions', 'notes.txt'), 'utf8'), 'not a session')
 })
 
 test('how long ago reads like a person would say it', () => {

@@ -54,7 +54,7 @@ terminal that started them closes.
   said to need starting again with them. A job done, stopped, still working,
   or from before this was kept is refused with 400; a follow-up is the way
   on from those.
-- JOB-6: Jobs are kept in `~/.neoai/jobs/<id>.json` (0600, in a 0700
+- JOB-6: Jobs are kept in `~/.navi/jobs/<id>.json` (0600, in a 0700
   directory) as they change, with their conversation, so they survive navi
   serve restarting: one that was running or waiting is then `interrupted`,
   and can be followed up. The 100 most recent are kept.
@@ -71,7 +71,7 @@ terminal that started them closes.
   to offer as places to work). A missing job is a 404; anything else wrong
   with a request is a 400 saying what.
 - JOB-8: Every `/jobs` request needs `Authorization: Bearer <token>`, the
-  token in `~/.neoai/serve-token` (64 hex characters, made 0600 the first
+  token in `~/.navi/serve-token` (64 hex characters, made 0600 the first
   time navi serve starts); without it the answer is a 401. A job can run
   shell commands, so nothing less is accepted, from anywhere.
 - JOB-9: A directory given must be an absolute path to a directory that
@@ -189,7 +189,7 @@ terminal that started them closes.
 ## Deleting
 
 - JOB-24: `POST /jobs/<id>/delete` deletes a job that is not working
-  (JOB-22): gone from the list and from `~/.neoai/jobs`, after any write of
+  (JOB-22): gone from the list and from `~/.navi/jobs`, after any write of
   it still under way, so it does not come back. One that is working is a
   400 saying to stop it first. Files it changed are left as they are.
 - JOB-25: `POST /jobs/clear` deletes every job that is not working and

@@ -49,7 +49,7 @@ export interface Tab {
 }
 
 export interface BrowserOptions {
-  /** Whose `~/.neoai/browser` holds the profile. */
+  /** Whose `~/.navi/browser` holds the profile. */
   home: string
   /** Overrides `"browser": { "executable" }` in the home's config (BRW-4). */
   executable?: string
@@ -65,13 +65,13 @@ const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 /** How long an action itself may take. */
 const ACT_MS = 5000
 
-export const profileDir = (home: string) => join(home, '.neoai', 'browser', 'profile')
+export const profileDir = (home: string) => join(home, '.navi', 'browser', 'profile')
 
 const exists = (path: string) => access(path).then(() => true, () => false)
 
 const playwright = () => import('playwright-core').then((m) => m.chromium)
 
-/** `"browser": { "executable" }` in the home's `~/.neoai/config.json`, when it names one (BRW-4). */
+/** `"browser": { "executable" }` in the home's `~/.navi/config.json`, when it names one (BRW-4). */
 export async function configuredBrowser(home: string): Promise<string | undefined> {
   const config = await readConfig(configDir(home)).catch(() => ({}) as Record<string, any>)
   return typeof config.browser?.executable === 'string' ? config.browser.executable : undefined
@@ -81,7 +81,7 @@ export async function configuredBrowser(home: string): Promise<string | undefine
 export async function findBrowser(executable?: string): Promise<string | null> {
   if (executable) {
     if (await exists(executable)) return executable
-    throw new Error(`"browser": { "executable" } in ~/.neoai/config.json names ${executable}, which does not exist.`)
+    throw new Error(`"browser": { "executable" } in ~/.navi/config.json names ${executable}, which does not exist.`)
   }
   const installed = (await playwright()).executablePath()
   if (installed && (await exists(installed))) return installed
@@ -535,7 +535,7 @@ export function makeTab(o: BrowserOptions): Tab {
   let said: string[] = []
   const asked = new WeakMap<Page, string>()
   // BRW-20: where downloads wait before they are kept.
-  const stage = join(o.home, '.neoai', 'browser', 'downloads')
+  const stage = join(o.home, '.navi', 'browser', 'downloads')
   const catching = async <T>(fn: (began: (ms: number) => Promise<void>) => Promise<T>) => catchingDownloads(await connect(o), stage, fn)
 
   const alive = (p: Page) => !p.isClosed() && !!p.context().browser()?.isConnected()

@@ -682,7 +682,7 @@ async function pushCommand(argv: string[]) {
   }
   const p = pushConfig(await readConfig())
   if (!p) {
-    console.error('No push is set up. Install the ntfy app on your phone, subscribe to a long random topic, and add it to ~/.neoai/config.json:')
+    console.error('No push is set up. Install the ntfy app on your phone, subscribe to a long random topic, and add it to ~/.navi/config.json:')
     console.error(`  "push": "https://ntfy.sh/navi-${randomBytes(9).toString('hex')}"`)
     console.error(dim('Anyone who knows the topic can read what is sent; pushes say only what happened and the job id unless you add "detail": true.'))
     return 1
@@ -890,9 +890,9 @@ async function browser(argv: string[]) {
   }
   await disconnect(homedir())
   console.log("navi's browser is open. Sign in to the sites you want navi to use; it keeps the logins.")
-  console.log(dim(`It is separate from your own browser, with its profile in ~/.neoai/browser.`))
+  console.log(dim(`It is separate from your own browser, with its profile in ~/.navi/browser.`))
   if (config.browser === false || config.web_search === false)
-    console.error(dim(`Its tools are off in ~/.neoai/config.json ("${config.browser === false ? 'browser' : 'web_search'}": false).`))
+    console.error(dim(`Its tools are off in ~/.navi/config.json ("${config.browser === false ? 'browser' : 'web_search'}": false).`))
   return 0
 }
 
@@ -1251,7 +1251,7 @@ async function main() {
             note(
               e.problem
                 ? `· allowed for this session only: ${e.command} (could not save it: ${e.problem})`
-                : `· allowed from now on: ${e.command} (\`allow\` in ~/.neoai/config.json)`,
+                : `· allowed from now on: ${e.command} (\`allow\` in ~/.navi/config.json)`,
             )
           // CLI-61: what the page named each ref, for the next browser call's words.
           else if (e.type === 'tool-result') {

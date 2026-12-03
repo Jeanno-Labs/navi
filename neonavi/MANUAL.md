@@ -43,7 +43,7 @@ Examples:
 - ^C while navi answers stops it: what was said is kept, `· stopped` is printed, and the
   prompt comes back. ^C with text typed clears the line.
 - A pasted block of lines is one prompt.
-- Up and down recall earlier prompts; the last 500 are kept in `~/.neoai/history`. A line
+- Up and down recall earlier prompts; the last 500 are kept in `~/.navi/history`. A line
   starting with a space is not kept, nor are answers to approvals or keys.
 - The answering model is announced on stderr, with REMOTE when prompts leave this computer.
 
@@ -277,7 +277,7 @@ Undo and redo:
 
 ## Sessions
 
-- Each directory has its own conversation, in `~/.neoai/sessions/`; another directory never
+- Each directory has its own conversation, in `~/.navi/sessions/`; another directory never
   sees it. `navi -p` continues it (`· continuing (N messages)`), bare `navi` starts fresh,
   `navi -r` continues it.
 - When history nears 70% of the model's context window, the older part is summarised in
@@ -290,11 +290,11 @@ Undo and redo:
 
 ## Memory
 
-- Facts about you live in `~/.neoai/memory.md`, one per line (`- fact`); you can edit it by
+- Facts about you live in `~/.navi/memory.md`, one per line (`- fact`); you can edit it by
   hand. They go with every turn, to whichever model answers, a remote one included.
 - Tell navi something lasting ("remember I want temperatures in Celsius") and it asks
   `remember? …` first, always.
-- Project facts ("remember for this project: …") are kept in `~/.neoai/memory/`, never in
+- Project facts ("remember for this project: …") are kept in `~/.navi/memory/`, never in
   the repository, and used only in that project.
 - `navi memory` lists the facts, numbered. `navi memory add "<fact>"` adds one,
   `navi memory add --project "<fact>"` one for this project, and
@@ -317,7 +317,7 @@ Undo and redo:
 
 navi's browser is for pages behind your logins or drawn by scripts:
 
-- It is a separate Chromium window with its own profile in `~/.neoai/browser`; your everyday
+- It is a separate Chromium window with its own profile in `~/.navi/browser`; your everyday
   browser is never touched.
 - `navi browser` opens it so you can sign in to sites (installing Chromium the first time).
   `navi browser --install` installs or updates Chromium.
@@ -342,7 +342,7 @@ navi's browser is for pages behind your logins or drawn by scripts:
   `~/Library/Logs/navi-serve.log`; `--uninstall` removes it. A key only exported in your
   shell is not seen there; save it with `navi setup`.
 - `--tailnet` also listens on this computer's Tailscale address, with a page for your
-  phone. Every request there needs the token in `~/.neoai/serve-token`.
+  phone. Every request there needs the token in `~/.navi/serve-token`.
 
 ## Jobs and schedules
 
@@ -396,7 +396,7 @@ Schedules:
 
 ## The ledger, navi stats, and navi usage for cost
 
-- Each turn adds a line of counts to `~/.neoai/ledger.jsonl`: when, the front end, the model,
+- Each turn adds a line of counts to `~/.navi/ledger.jsonl`: when, the front end, the model,
   whether it stayed local, how long, steps, tools used, failed tool calls, declined
   approvals, prompt length in characters, files attached, how it ended, and tokens used.
 - It never holds the prompt, the answer, tool inputs or outputs, file names, paths or URLs.
@@ -432,10 +432,10 @@ prices win over navi's table:
   browser does.
 - The ledger keeps counts only, on this computer. A push says only status and job id unless
   `detail` is true.
-- Files under `~/.neoai` (config, history, sessions, undo, ledger, memory, jobs) are readable
+- Files under `~/.navi` (config, history, sessions, undo, ledger, memory, jobs) are readable
   by you only. The config may hold keys.
 
-## Configuration: ~/.neoai/config.json
+## Configuration: ~/.navi/config.json
 
 | Key | What it does |
 |---|---|

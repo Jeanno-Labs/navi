@@ -11,7 +11,7 @@ const home = () => mkdtemp(join(tmpdir(), 'navi-mem-'))
 // MEM-1
 test('facts are read one per line, dashes or not, blank lines skipped', async () => {
   const h = await home()
-  await mkdir(join(h, '.neoai'))
+  await mkdir(join(h, '.navi'))
   await writeFile(memoryFile(h), '- Prefers metric units\n\n* Uses zsh\nWorks on neoai\n')
   assert.deepEqual(await readMemory(h), ['Prefers metric units', 'Uses zsh', 'Works on neoai'])
   assert.deepEqual(await readMemory(await home()), [])
@@ -95,7 +95,7 @@ test("a project is the repository around the directory, and its facts live in th
   // Kept apart from the user's, in home, never in the repository.
   assert.deepEqual(await readMemory(h), [])
   assert.deepEqual(await readMemory(h, repo), ['Tests run with npm test'])
-  assert.ok(memoryFile(h, repo).startsWith(join(h, '.neoai', 'memory') + '/'))
+  assert.ok(memoryFile(h, repo).startsWith(join(h, '.navi', 'memory') + '/'))
   assert.notEqual(memoryFile(h, repo), memoryFile(h, join(h, 'code')))
   assert.equal((await stat(memoryFile(h, repo))).mode & 0o777, 0o600)
   assert.deepEqual(await forgetFact(h, 'npm', repo), { removed: 'Tests run with npm test' })

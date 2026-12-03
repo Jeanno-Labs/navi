@@ -92,7 +92,7 @@ send anything off the machine.
 - TL-39: A decline returns a message telling the model not to retry it
   (TL-15). A change made returns the path and how many lines were added and
   removed.
-- TL-40: `"write": false` in `~/.neoai/config.json` removes both tools.
+- TL-40: `"write": false` in `~/.navi/config.json` removes both tools.
 
 ## Paths
 
@@ -118,7 +118,7 @@ send anything off the machine.
   answering with its bot check (HTTP 202, or a page asking to confirm a
   human) is a blocked request, never "no results", and the message says it
   is rate-limited for now.
-- TL-44: `"search"` in `~/.neoai/config.json` names a backend asked before
+- TL-44: `"search"` in `~/.navi/config.json` names a backend asked before
   DuckDuckGo: `{ "searxng": "<base URL>" }`, a SearXNG instance with JSON
   output on (its `/search?format=json`), or `{ "brave": "<key>" }`, the Brave
   Search API; `BRAVE_SEARCH_API_KEY` in the environment counts as the second.
@@ -126,7 +126,7 @@ send anything off the machine.
   DuckDuckGo is asked instead, and a message from either names which
   backend could not be used and why. The query is still the only thing sent
   (TL-28), plus the key to Brave.
-- TL-30: `"web_search": false` in `~/.neoai/config.json` removes web_search,
+- TL-30: `"web_search": false` in `~/.navi/config.json` removes web_search,
   fetch_url and the browser tools (BRW-13), for sessions where nothing but the model may leave the
   machine.
 
@@ -151,7 +151,7 @@ send anything off the machine.
 
 Commands the user has said always to run, so a daily `npm test` stops asking.
 
-- TL-41: `"allow": ["npm test", "git status"]` in `~/.neoai/config.json`
+- TL-41: `"allow": ["npm test", "git status"]` in `~/.navi/config.json`
   lists commands that run without the judge or a question, under any
   `approve` setting. A command is allowed when it is an entry exactly, or,
   for an entry ending in ` *` such as `"npm test *"`, what comes before the
@@ -162,7 +162,7 @@ Commands the user has said always to run, so a daily `npm test` stops asking.
 - TL-42: An allowed command is reported like an auto-approved one (TL-22),
   saying it was allowed rather than judged.
 - TL-43: Where a command is asked about, the user may answer "always": it
-  runs, and is added to `allow` in `~/.neoai/config.json` exactly as shown,
+  runs, and is added to `allow` in `~/.navi/config.json` exactly as shown,
   never as a ` *` entry (kept 0600, every other setting left as it was), for
   this and every later session. Saves made at once are all kept. When the
   file cannot be saved, the command is allowed for this session only, and
@@ -178,7 +178,7 @@ A model call that decides whether a shell command needs the user's approval.
   says it was auto-approved, so the user still sees every command.
 - TL-23: `unsafe` and `unknown` both fall to the `[y/N]` prompt, so a closed
   stdin still declines them (TL-14).
-- TL-24: `"approve": "ask"` in `~/.neoai/config.json` skips the judge and
+- TL-24: `"approve": "ask"` in `~/.navi/config.json` skips the judge and
   asks for everything the allowlist does not name (TL-41). Any other value, or none, means judge first.
 - TL-25: The judge uses the session's model. No separate model is configured.
 

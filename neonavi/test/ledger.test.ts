@@ -26,7 +26,7 @@ test('the ledger is private, skips lines it cannot read, and drops its older hal
   const home = await mkdtemp(join(tmpdir(), 'navi-ledger-'))
   await record(home, entry())
   assert.equal((await stat(ledgerFile(home))).mode & 0o777, 0o600)
-  assert.equal((await stat(join(home, '.neoai'))).mode & 0o777, 0o700)
+  assert.equal((await stat(join(home, '.navi'))).mode & 0o777, 0o700)
   await appendFile(ledgerFile(home), '{"cut off\n')
   await record(home, entry({ model: 'other' }))
   assert.deepEqual((await readLedger(home)).map((e) => e.model), ['qwen on Darkbloom', 'other'])
