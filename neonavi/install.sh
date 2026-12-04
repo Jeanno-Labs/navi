@@ -47,6 +47,10 @@ fi
 command -v node >/dev/null 2>&1 || fail "Node.js is not installed. Get it from https://nodejs.org or run: brew install node"
 major=$(node -p 'process.versions.node.split(".")[0]')
 [ "$major" -ge 22 ] || fail "navi needs Node 22 or newer; this is $(node -v). Update from https://nodejs.org or run: brew upgrade node"
+# The launcher runs this Node, not whichever node comes first on PATH later
+# (a Pi's apt Node 18 can sit before a user-local Node 22). Not its real
+# path: brew upgrade removes the versioned folder, the link stays.
+node_bin=$(command -v node)
 
 if [ -e "$target" ] && ! ours; then
   fail "$target already exists and was not installed by this script. Remove it, or set NAVI_BIN_DIR to install elsewhere."
@@ -77,8 +81,8 @@ fi
 say "Installing dependencies…"
 (cd "$root" && npm install --no-audit --no-fund --loglevel=error >/dev/null) || fail "npm install failed in $root"
 
-tsx="$root/node_modules/.bin/tsx"
-[ -x "$tsx" ] || fail "tsx is missing from $root/node_modules after npm install"
+tsx="$root/node_modules/tsx/dist/cli.mjs"
+[ -f "$tsx" ] || fail "tsx is missing from $root/node_modules after npm install"
 
 mkdir -p "$bin_dir"
 # --tsconfig pins navi's own settings; otherwise tsx would read the tsconfig of
@@ -86,7 +90,9 @@ mkdir -p "$bin_dir"
 cat >"$target" <<EOF
 #!/bin/sh
 $marker
-exec "$tsx" --tsconfig "$here/tsconfig.json" "$here/src/cli.ts" "\$@"
+# Node's folder first, so what navi runs (npx, jack-ins) gets the same Node.
+PATH="$(dirname "$node_bin"):\$PATH"; export PATH
+exec "$node_bin" "$tsx" --tsconfig "$here/tsconfig.json" "$here/src/cli.ts" "\$@"
 EOF
 chmod +x "$target"
 

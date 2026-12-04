@@ -328,6 +328,7 @@ its NSH items below are kept as the record, and its spec is there now.
 - [ ] A Raycast release tag (`raycast-v*`), when the owner asks.
 
 ## Done
+- 2026-12-04: install.sh's launcher runs the Node it was installed with (its PATH link, first on navi's PATH too), not whichever node comes first later; a Pi's apt Node 18 no longer breaks navi outside neosh.
 
 - [x] Interactive `navi>` loop by default; pipe mode unchanged.
 - [x] Model chain in `~/.navi/config.json` with scoped fallback.
