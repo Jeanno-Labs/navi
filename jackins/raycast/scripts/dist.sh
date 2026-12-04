@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds the release package that install.sh downloads: the extension bundled
-# for distribution (neorouter and neonavi inlined, so no Node or npm on the
+# for distribution (neorouter and navi inlined, so no Node or npm on the
 # user's side), without source maps, as navi-raycast.tar.gz in this folder.
 #
 #   sh scripts/dist.sh [version]      run from anywhere, after npm install at the repo root

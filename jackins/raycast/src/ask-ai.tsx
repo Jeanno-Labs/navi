@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Detail, getPreferenceValues, Icon, Keyboard, LaunchProps, List } from '@raycast/api'
 import type { ModelMessage } from 'ai'
-import type { Attachment } from 'neonavi/harness'
+import type { Attachment } from 'navi/harness'
 import { useEffect, useState } from 'react'
 import { ApprovalSection, NoModel } from './common'
 import { Conversation } from './conversation'

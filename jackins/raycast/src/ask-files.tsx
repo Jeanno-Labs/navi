@@ -1,5 +1,5 @@
 import { Detail, getSelectedFinderItems, LaunchProps } from '@raycast/api'
-import { attach, type Attachment } from 'neonavi/harness'
+import { attach, type Attachment } from 'navi/harness'
 import { useEffect, useState } from 'react'
 import { Answer } from './ask-ai'
 

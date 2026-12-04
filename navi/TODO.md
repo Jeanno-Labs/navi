@@ -328,6 +328,7 @@ its NSH items below are kept as the record, and its spec is there now.
 - [ ] A Raycast release tag (`raycast-v*`), when the owner asks.
 
 ## Done
+- 2026-12-04: the folder `neonavi/` is `navi/`, and its package `navi`; `neonavi/install.sh` stays, running `navi/install.sh`, for neosh 0.4.x and old links. The launcher's marker no longer names the folder; old launchers are still recognised.
 - 2026-12-04: setup ends once the model chosen answers its test question, with a line on adding a backup later (`navi setup`, then `b`); the backup, or a model that does not answer, shows the list again (SET-48).
 - 2026-12-04: install.sh's launcher runs the Node it was installed with (its PATH link, first on navi's PATH too), not whichever node comes first later; a Pi's apt Node 18 no longer breaks navi outside neosh.
 
@@ -340,7 +341,7 @@ its NSH items below are kept as the record, and its spec is there now.
 - [x] The answer streams as it is generated; pipes still get exactly the answer.
 - [x] `web_search` (keyless DuckDuckGo) and `fetch_url` (never the local
       network), each removable in config.
-- [x] The harness as a library, `neonavi/harness`, with the CLI rebuilt on it.
+- [x] The harness as a library, `navi/harness`, with the CLI rebuilt on it.
 - [x] The Raycast jack-in: Ask Navi, Navi Chat, Summarize, rewrite commands,
       Set Up Navi.
 - [x] grep/glob without ripgrep, honouring `.gitignore`.

@@ -5,7 +5,7 @@ Run language models locally with no configuration.
 - **[neorouter](https://github.com/Jeanno-Labs/neorouter)** — an [AI SDK](https://ai-sdk.dev) provider that finds a model to talk to by
   itself: a server already running (Ollama, LM Studio, llama.cpp, vLLM, Jan) or a runtime it can launch, or the
   hosted provider you chose.
-- **[neonavi](neonavi/NAVI.md)** — `navi`, a command-line agent built on top of it, with file-search and
+- **[navi](navi/NAVI.md)** — `navi`, a command-line agent built on top of it, with file-search and
   file-editing tools (every change shown as a diff), model-judged shell approval, images and PDFs
   as input, a browser of its own that it reads as text and drives with your approval,
   `navi serve`, which gives any app that takes an OpenAI base URL the same model, and
@@ -36,10 +36,10 @@ npm install
 One line, no checkout needed (Node 22+ and git):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Jeanno-Labs/navi/main/neonavi/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/Jeanno-Labs/navi/main/navi/install.sh | sh
 ```
 
-From a checkout, `./neonavi/install.sh` does the same with the code you have. Either way you get a
+From a checkout, `./navi/install.sh` does the same with the code you have. Either way you get a
 `navi` command in `~/.local/bin`; run the installer again to update, or pass `--uninstall` to remove it
 (`… | sh -s -- --uninstall`).
 

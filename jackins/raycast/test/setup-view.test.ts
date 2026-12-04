@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { modelLabel, NEXT_STEP, type Answering, type Choice, type ProviderRow, type Status } from 'neonavi/setup'
+import { modelLabel, NEXT_STEP, type Answering, type Choice, type ProviderRow, type Status } from 'navi/setup'
 import { whereLabel } from '../src/lib/labels.ts'
 import { choiceItems, isAbort, providerAccessory, slotItems, statusMarkdown } from '../src/lib/setup-view.ts'
 

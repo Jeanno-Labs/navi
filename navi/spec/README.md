@@ -1,4 +1,4 @@
-# neonavi spec
+# navi spec
 
 The spec is the source of truth for what `navi` does. Code and tests follow it.
 

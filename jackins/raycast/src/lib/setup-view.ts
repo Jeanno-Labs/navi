@@ -1,4 +1,4 @@
-import { describe, NEXT_STEP, type Choice, type ProviderRow, type Slot, type Status } from 'neonavi/setup'
+import { describe, NEXT_STEP, type Choice, type ProviderRow, type Slot, type Status } from 'navi/setup'
 
 /**
  * What Set Up Navi shows, worked out from what setup's core returns (SET-23).

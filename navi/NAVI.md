@@ -1,4 +1,4 @@
-# neonavi
+# navi
 
 `navi` — a command-line agent. Bare `navi` in a terminal opens a conversation
 at a `navi>` prompt; `navi -p "<what you want done>"` answers that first and then
@@ -447,13 +447,13 @@ hand-picked models in `src/providers.ts` of neorouter, then all of them), Local
 (every model on running local servers, with help getting one) or Custom (any
 OpenAI-compatible endpoint, checked by listing its models). `--check` only
 reports, for scripts. The choices, checks and writes live in `src/setup-core.ts`
-(`neonavi/setup`), which the Raycast jack-in drives too; `src/setup.ts` is only
+(`navi/setup`), which the Raycast jack-in drives too; `src/setup.ts` is only
 the terminal. On a terminal its choices are an arrow-key picker
 (`src/picker.ts`: highlight, Up/Down, Enter, type to filter, inline Yes/No);
 without one, or with `NAVI_SETUP_PLAIN=1`, numbered lines.
 
 The harness — system prompt, NAVI.md context, tools, judged shell approval,
-compaction and the step loop — is a library, `neonavi/harness`
+compaction and the step loop — is a library, `navi/harness`
 (`src/harness.ts`), and the CLI is one front end to it. A front end passes a
 model (neorouter's `auto()`), its context window, a working directory and an
 `approve(command)` callback to `createHarness`, opens a `session(history)`, and

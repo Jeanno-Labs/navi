@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Detail, Icon } from '@raycast/api'
 import { SetUp } from './set-up-navi'
-import { NEXT_STEP } from 'neonavi/setup'
+import { NEXT_STEP } from 'navi/setup'
 import { NO_MODEL_TITLE } from './lib/offer-set-up'
 import { whyNoModel } from './lib/model'
 import type { Approval } from './lib/approval'

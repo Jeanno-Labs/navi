@@ -5,8 +5,8 @@
     "": {
       "name": "neoai",
     },
-    "neonavi": {
-      "name": "neonavi",
+    "navi": {
+      "name": "navi",
       "version": "0.0.1",
       "bin": {
         "navi": "./src/cli.ts",
@@ -118,7 +118,7 @@
 
     "json-schema": ["json-schema@0.4.0", "", {}, "sha512-es94M3nTIfsEPisRafak+HDLfHXnKBhV3vU5eqPcS3flIWqcxJWgXHXiey3YrpaNsanY5ei1VoYEbOzijuq9BA=="],
 
-    "neonavi": ["neonavi@workspace:neonavi"],
+    "navi": ["navi@workspace:navi"],
 
     "neorouter": ["neorouter@workspace:neorouter"],
 

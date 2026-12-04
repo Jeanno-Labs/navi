@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { ModelMessage } from 'ai'
-import type { HarnessEvent } from 'neonavi/harness'
+import type { HarnessEvent } from 'navi/harness'
 import {
   answerOf,
   applyEvent,

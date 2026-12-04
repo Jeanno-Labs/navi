@@ -8,7 +8,7 @@ import { saveChat } from './lib/history'
 import { whereLabel } from './lib/labels'
 import { naviHome } from './lib/model'
 import { answerOf, turnMarkdown } from './lib/turn'
-import { takeNote } from 'neonavi/undo'
+import { takeNote } from 'navi/undo'
 import { redoLast, undoableFor, undoLast } from './lib/undo-last'
 import { useNavi } from './lib/use-navi'
 

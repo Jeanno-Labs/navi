@@ -2,9 +2,9 @@ import './quiet'
 import { mkdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { modelFor, parseModelSpec, walkChain, type Chosen } from 'neonavi/spec'
+import { modelFor, parseModelSpec, walkChain, type Chosen } from 'navi/spec'
 import { readConfig, reset } from 'neorouter'
-import { describe, labelFor, links, modelLabel, type LinkFailure } from 'neonavi/setup'
+import { describe, labelFor, links, modelLabel, type LinkFailure } from 'navi/setup'
 
 export interface Navi {
   chosen: Chosen

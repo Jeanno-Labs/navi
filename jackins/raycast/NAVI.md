@@ -1,8 +1,8 @@
 # navi-raycast
 
 The Raycast jack-in, specified in `spec.md` (RAY-1 to RAY-9). It is a front
-end to navi's harness (`neonavi/harness`) and to setup's core
-(`neonavi/setup`); it adds only Raycast's views.
+end to navi's harness (`navi/harness`) and to setup's core
+(`navi/setup`); it adds only Raycast's views.
 
 **Navi Jobs** (`src/jobs.tsx`) is a window on navi serve's jobs: it talks to
 the jobs API on `127.0.0.1:8484` with the token navi serve keeps

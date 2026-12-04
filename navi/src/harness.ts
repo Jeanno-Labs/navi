@@ -100,7 +100,7 @@ export interface HarnessOptions {
    */
   approve?: (command: string, o: { signal: AbortSignal; change?: FileChange; action?: PageAction; memory?: string; project?: string }) => Promise<Answer>
   /**
-   * Makes a tab in navi's browser (`makeTab` from `neonavi/browser`), once per
+   * Makes a tab in navi's browser (`makeTab` from `navi/browser`), once per
    * session on first use. Left out, there are no browser tools (BRW-13).
    */
   browser?: () => Tab

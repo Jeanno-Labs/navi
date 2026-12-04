@@ -7,7 +7,7 @@ jack-ins are others (`jackins/NAVI.md`).
 
 ## Library
 
-- HAR-1: The harness is importable as `neonavi/harness`. A front end supplies
+- HAR-1: The harness is importable as `navi/harness`. A front end supplies
   the model, the working directory and how to ask the user about a shell
   command; the harness supplies everything else, so every front end gets the
   same prompt, tools, judge and limits.
@@ -30,7 +30,7 @@ jack-ins are others (`jackins/NAVI.md`).
   rules: the command is its one-line description and the options carry the
   page's URL; it is never remembered, so `'always'` is a plain yes.
 - HAR-9: A front end that wants the browser tools passes a way to make a
-  tab (`makeTab` from `neonavi/browser`); the harness makes one per session
+  tab (`makeTab` from `navi/browser`); the harness makes one per session
   on first use. Without it there are no browser tools, and Playwright is
   never loaded.
 - HAR-10: A front end names itself and the model it gives (LED-1), and may
@@ -50,7 +50,7 @@ jack-ins are others (`jackins/NAVI.md`).
   a turn without tools, and one stopped, cut or escalated are not carried
   on, nor is a turn twice.
 - HAR-14: A front end may give the chain as one model (`chainModel` from
-  `neonavi/harness`, MOD-40). The harness tells it when each turn starts,
+  `navi/harness`, MOD-40). The harness tells it when each turn starts,
   and when another link answers for one that failed, the turn has a
   `fell-back` event: which links failed and why (MOD-41), which answers and
   whether its prompts leave the machine, and `again` when the model failed

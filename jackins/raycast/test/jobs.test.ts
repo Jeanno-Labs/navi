@@ -5,8 +5,8 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 // The real navi serve, so the client is checked against what it answers.
-import { makeJobs } from '../../../neonavi/src/jobs.ts'
-import { listen, type ServeDeps } from '../../../neonavi/src/serve.ts'
+import { makeJobs } from '../../../navi/src/jobs.ts'
+import { listen, type ServeDeps } from '../../../navi/src/serve.ts'
 import { actionsFor, detailOf, jobsClient, NotServing, sections, statusWord, type JobRow } from '../src/lib/jobs'
 
 const noModels: ServeDeps = { route: async () => null, why: async () => 'none', fetch, forget: () => {}, log: () => {} }

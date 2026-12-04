@@ -3,7 +3,7 @@
 A monorepo for running language models locally with no configuration.
 
 - **neorouter** — an AI SDK provider that finds a model to talk to by itself; its own repo, [Jeanno-Labs/neorouter](https://github.com/Jeanno-Labs/neorouter), installed from GitHub.
-- **neonavi** — `navi`, a command-line agent built on top of it.
+- **navi** — `navi`, a command-line agent built on top of it.
 - **jackins/** — where navi meets a host app; one package per host.
   `jackins/raycast` (navi-raycast) is the first.
 
@@ -20,7 +20,7 @@ strangers) waits. Work goes to three tracks, in this order:
 3. **Everywhere**: navi's model chain reaches other apps through one
    OpenAI-compatible local endpoint and an MCP server, not one jack-in per app.
 
-The ordered list is `neonavi/TODO.md`.
+The ordered list is `navi/TODO.md`.
 
 ## Layout
 

@@ -1,7 +1,7 @@
 # Navi for Raycast
 
-The Raycast jack-in. It is a front end to navi's harness (`neonavi/spec/harness.md`)
-and to setup (`neonavi/spec/setup.md`); it adds only what Raycast needs.
+The Raycast jack-in. It is a front end to navi's harness (`navi/spec/harness.md`)
+and to setup (`navi/spec/setup.md`); it adds only what Raycast needs.
 
 ## Harness
 
@@ -96,7 +96,7 @@ and to setup (`neonavi/spec/setup.md`); it adds only what Raycast needs.
 
 ## Open
 
-- navi's browser (`neonavi/spec/browser.md`) in Raycast. Approval for a
+- navi's browser (`navi/spec/browser.md`) in Raycast. Approval for a
   browser action is ready (RAY-3), but Raycast's bundler cannot pack
   Playwright, so the harness is not given the browser yet.
 

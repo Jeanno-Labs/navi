@@ -27,7 +27,7 @@ import {
   type SetupCore,
   type Slot,
   type Status,
-} from 'neonavi/setup'
+} from 'navi/setup'
 import { errorMessage } from './lib/model'
 import {
   choiceItems,

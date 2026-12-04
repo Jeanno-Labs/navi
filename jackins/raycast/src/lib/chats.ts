@@ -1,5 +1,5 @@
 import type { ModelMessage } from 'ai'
-import { attachmentsOf, type Attachment } from 'neonavi/harness'
+import { attachmentsOf, type Attachment } from 'navi/harness'
 import { randomUUID } from 'node:crypto'
 import { splitThinking } from './think'
 import { turnFromHistory, userText, type Turn } from './turn'

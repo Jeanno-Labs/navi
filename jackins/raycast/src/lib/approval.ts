@@ -1,4 +1,4 @@
-import { allowable, type Answer, type FileChange } from 'neonavi/harness'
+import { allowable, type Answer, type FileChange } from 'navi/harness'
 
 /** A shell command, file change or browser action waiting for the user (RAY-3). */
 export interface Approval {

@@ -1,9 +1,9 @@
 {
-  "name": "navi",
+  "name": "navi-repo",
   "private": true,
   "type": "module",
   "workspaces": [
-    "neonavi",
+    "navi",
     "jackins/*"
   ],
   "scripts": {

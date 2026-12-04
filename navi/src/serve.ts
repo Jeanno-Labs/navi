@@ -622,7 +622,7 @@ export function keysOnlyInEnv(config: Record<string, any>, env: Record<string, s
 export async function installAgent(home: string, port: number, tailnet = false): Promise<{ log: string; unsaved: string[] } | { problem: string }> {
   if (process.platform !== 'darwin') return { problem: 'Keeping navi serve running is only set up on macOS.' }
   const navi = await naviOnPath()
-  if (!navi) return { problem: 'navi is not on PATH; install it first (neonavi/install.sh).' }
+  if (!navi) return { problem: 'navi is not on PATH; install it first (navi/install.sh).' }
   const log = join(home, 'Library', 'Logs', 'navi-serve.log')
   const file = agentFile(home)
   await mkdir(join(home, 'Library', 'LaunchAgents'), { recursive: true })

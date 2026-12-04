@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { readUndone } from 'neonavi/ledger'
-import { makeRecorder } from 'neonavi/undo'
+import { readUndone } from 'navi/ledger'
+import { makeRecorder } from 'navi/undo'
 import { redoLast, undoableFor, undoLast } from '../src/lib/undo-last'
 
 async function setUp() {

@@ -69,8 +69,8 @@ test('still reads the answer when asked well after construction', async () => {
 
 // PRM-1
 test('lists what is in the working directory so the model need not guess', () => {
-  const p = systemPrompt('/tmp/x', ['neonavi', 'neorouter', 'package.json'])
-  assert.match(p, /neonavi/)
+  const p = systemPrompt('/tmp/x', ['navi', 'neorouter', 'package.json'])
+  assert.match(p, /navi/)
   assert.match(p, /neorouter/)
   assert.match(p, /package\.json/)
 })
@@ -92,8 +92,8 @@ test('points the model at search before it starts opening files', () => {
 
 // PRM-8
 test('folds the project context file into the prompt when there is one', () => {
-  const p = systemPrompt('/tmp/x', [], 'neonavi is a CLI agent.')
-  assert.match(p, /neonavi is a CLI agent/)
+  const p = systemPrompt('/tmp/x', [], 'navi is a CLI agent.')
+  assert.match(p, /navi is a CLI agent/)
 })
 
 // CLI-8: the REPL prompt and the approval prompt read the same stdin. Two readline

@@ -1,6 +1,6 @@
 import type { ModelMessage } from 'ai'
-import { CUT_NOTE, splitUserContent, type HarnessEvent } from 'neonavi/harness'
-import { fellBackLine } from 'neonavi/fallback'
+import { CUT_NOTE, splitUserContent, type HarnessEvent } from 'navi/harness'
+import { fellBackLine } from 'navi/fallback'
 import { splitThinking } from './think'
 import type { Approval } from './approval'
 

@@ -5,7 +5,7 @@ Three layers, each built on the one below:
 | Layer | Package | Job |
 |---|---|---|
 | Model | `neorouter` | find a model and talk to it |
-| Harness | `neonavi` | the agent: prompt, tools, sessions, approval |
+| Harness | `navi` | the agent: prompt, tools, sessions, approval |
 | Jack-in | `jackins/*` | put navi where you already are |
 
 A jack-in is a thin package that plugs navi into one host app — a launcher,

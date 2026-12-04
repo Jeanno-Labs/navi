@@ -1,6 +1,6 @@
 import { readConfig } from 'neorouter'
-import { recordUndone } from 'neonavi/ledger'
-import { listUndo, redo, redoneLines, undo, undoneReport, type Turn } from 'neonavi/undo'
+import { recordUndone } from 'navi/ledger'
+import { listUndo, redo, redoneLines, undo, undoneReport, type Turn } from 'navi/undo'
 
 /**
  * Undo in Raycast (RAY-13): the extension works in one folder of its own
