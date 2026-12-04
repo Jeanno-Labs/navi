@@ -465,5 +465,12 @@ export async function runSetup(given: SetupDeps, { check = false } = {}): Promis
     d.print(dim('Asking it a test question…'))
     const t = await d.core.test(status.answering)
     news.push(t.ok ? `It answered the test question: ${firstLine(t.reply)}` : `It didn't answer the test question: ${t.error}`)
+    // SET-48: a model chosen that answers is setup done; the backup, or one
+    // that does not answer, shows the list again.
+    if (slot === 0 && t.ok) {
+      for (const line of news) d.print(line)
+      d.print(dim(`Set up. For a backup model later: navi setup, then b.`))
+      return code()
+    }
   }
 }

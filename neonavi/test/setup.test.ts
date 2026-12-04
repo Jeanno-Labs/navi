@@ -1014,3 +1014,14 @@ test('the picker only on a terminal that can draw it', () => {
   assert.equal(canPick({ TERM: 'dumb' }, true, true), false)
   assert.equal(canPick({ NAVI_SETUP_PLAIN: '1' }, true, true), false)
 })
+
+// SET-48
+test('choosing a model that answers ends setup; one that does not shows the list again', async () => {
+  const f = fake([row('a'), 'never asked'], { local: ['a'] })
+  assert.equal(await runSetup(f.d), 0)
+  assert.equal(f.out().match(/b  a backup/g)?.length, 1, f.out())
+  assert.match(f.out(), /It answered the test question: Hello there!\n.*Set up\. For a backup model later: navi setup, then b\./)
+  const g = fake([row('a'), ''], { local: ['a'], askError: 'it timed out' })
+  await runSetup(g.d)
+  assert.equal(g.out().match(/b  a backup/g)?.length, 2, g.out())
+})

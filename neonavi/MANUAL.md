@@ -95,7 +95,8 @@ Examples:
   `claude` or `codex` is installed; one not logged in runs its login first), **With your API key** (Anthropic, OpenAI, Gemini, OpenRouter and the
   rest) and **Your own server** (any OpenAI-compatible URL with its key: saved ones, "Add a
   server", "Remove a server"). Pick a number to use it as the model; `b` opens the same list
-  for the backup, which also offers none.
+  for the backup, which also offers none. Once the model you pick answers its test question,
+  setup is done; for a backup too, press `b` first, or run `navi setup` again.
 - On a terminal each choice is a picker: Up and Down (or j and k) move the highlight, Enter
   picks, a number still picks directly, and Esc goes back or finishes. In a long model list,
   type to filter it. A yes/no question is `Yes  No` on one line: arrows toggle, y or n answer.

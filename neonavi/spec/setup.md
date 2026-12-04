@@ -54,6 +54,10 @@ JSON by hand. Everything it writes goes to `~/.navi/config.json`.
   model" and "the backup", and the model's needs no naming when it answers.
   This replaces the groups of SET-18 in the terminal. On a terminal it is
   asked with the picker (SET-40), where Esc finishes.
+- SET-48: Choosing the model (not the backup) ends setup once it answers
+  the test question (SET-11): what changed is printed, then a line on how to
+  add a backup later (`navi setup`, then `b`). The backup, or a model that
+  does not answer, shows the first screen again.
 - SET-36: The first screen's list offers Claude ("your Claude Code login")
   and Codex ("your ChatGPT login") under "With your Claude or ChatGPT
   subscription", right after On this computer, for someone with no local
