@@ -52,7 +52,8 @@ JSON by hand. Everything it writes goes to `~/.navi/config.json`.
   shows the list for the backup, with none (SET-18); Enter finishes. A
   provider or a server goes on to its models. The slots are named "the
   model" and "the backup", and the model's needs no naming when it answers.
-  This replaces the groups of SET-18 in the terminal.
+  This replaces the groups of SET-18 in the terminal. On a terminal it is
+  asked with the picker (SET-40), where Esc finishes.
 - SET-36: The first screen's list offers Claude ("your Claude Code login")
   and Codex ("your ChatGPT login") under "With your Claude or ChatGPT
   subscription", right after On this computer, for someone with no local
@@ -101,6 +102,48 @@ JSON by hand. Everything it writes goes to `~/.navi/config.json`.
 - ~~SET-14, SET-15, SET-16: one list of models grouped by source, hand-picked
   paid OpenRouter models, and ways to add a source.~~ Replaced by SET-18 to
   SET-22.
+
+## Picking
+
+- SET-40: On a terminal, every choice is an arrow-key picker: the title,
+  then one option per row, numbered as before, with headings as bold rows
+  that cannot be selected. The selected row starts with `❯ ` and is bold
+  reverse video; the others start with two spaces. Details stay dim and
+  `(current)` stays. The current option, or else the first, starts selected.
+  Text questions (a key, an endpoint's name and URL, local help's "check
+  again") stay typed lines.
+- SET-41: Up and Down (also k and j, ^P and ^N, Tab and Shift-Tab) move,
+  skipping headings and wrapping; Home, End, Page Up and Page Down jump.
+  Enter picks the selected row. Digits still pick by number: the row is
+  selected as typed, and picked at once when no longer number could match,
+  or on Enter. Letter shortcuts stay (`b` for a backup). Esc does what Enter
+  on an empty line did: back, finish, or leave without a model; the last line
+  of the picker says which. ^C and ^D leave as EOF does (SET-12).
+- SET-42: A list long enough to be filtered (over 20 models) is filtered as
+  you type, live, on a `Filter:` line; Backspace edits, ^U clears, Esc
+  clears the filter before it goes back. This replaces "text to search".
+  There, j and k are text, and digits are a number only before any text.
+- SET-43: A list taller than the terminal scrolls, keeping the selected row
+  in view, with how many rows are above and below it. No line is wider than
+  the terminal, so redrawing never leaves a line behind.
+- SET-44: Once picked, the list collapses to one dim line: the title and the
+  answer. Going back, a letter and leaving erase it. What changed (SET-33)
+  is printed above the list, not inside it, so it stays on screen.
+- SET-45: A yes/no question (SET-28) shows `Yes  No` on the question's line,
+  the selected one in bold reverse video, starting on No, as Enter on an
+  empty line said no. Left, Right, Up and Down toggle; y and n answer at once;
+  Enter takes the selection; Esc is No. It collapses to the question and the
+  answer.
+- SET-46: The picker sets stdin raw and hides the cursor, and always puts
+  both back: when it ends, on an exception, at exit, and on SIGINT, SIGTERM
+  or SIGHUP. The terminal stays raw between picks, so keys pressed while
+  setup checks something are not echoed; a text question or a login gets
+  the terminal back first. Keys pressed before a list is drawn are dropped,
+  as typed-ahead lines were (CLI-8), except ^C and ^D. NO_COLOR changes
+  nothing: the picker uses no colour, only `❯`, bold, dim and reverse video.
+- SET-47: Without a terminal on stdin and stdout, with `TERM=dumb`, or with
+  `NAVI_SETUP_PLAIN=1`, setup asks with numbered lines exactly as before
+  (SET-30 to SET-32), and `--check` never asks (SET-2).
 
 ## Providers
 

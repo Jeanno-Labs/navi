@@ -12,6 +12,7 @@ import {
   type Status,
   type SubscriptionRow,
 } from './setup-core.ts'
+import { pickList, pickYesNo, type Keys } from './picker.ts'
 
 /** SET-2, SET-27: the core's next step, and how to take it from a terminal. */
 export const CLI_NEXT_STEP = `${NEXT_STEP} To choose one, run \`navi setup\`.`
@@ -29,6 +30,8 @@ export interface SetupIO {
   print: (text: string) => void
   /** Runs a command on the terminal itself, as a login needs (SET-38); its exit code. */
   run?: (argv: string[]) => Promise<number>
+  /** Keys from a terminal: choices are asked with the arrow-key picker (SET-40); without, numbered lines. */
+  keys?: Keys
 }
 
 export interface SetupDeps extends SetupIO {
@@ -59,8 +62,20 @@ async function choose(
   d: SetupIO,
   title: string,
   rows: Row[],
-  { filter = false, keys = {}, prompt, note = [] }: { filter?: boolean; keys?: Record<string, string>; prompt?: string; note?: string[] } = {},
+  {
+    filter = false,
+    keys = {},
+    prompt,
+    note = [],
+    leave = 'go back',
+  }: { filter?: boolean; keys?: Record<string, string>; prompt?: string; note?: string[]; leave?: string } = {},
 ): Promise<Outcome<number | string>> {
+  if (d.keys) {
+    // SET-44: the list collapses once answered, so what changed is printed above it, to stay.
+    if (note.length) d.print('')
+    for (const line of note) d.print(`  ${line}`)
+    return pickList(d.keys, { title, rows, keys, filter, leave }) as Promise<Outcome<number | string>>
+  }
   let shown = rows.map((r, i) => ({ ...r, i }))
   for (;;) {
     d.print(`\n${title}`)
@@ -133,6 +148,7 @@ async function enterKey(d: SetupDeps, p: ProviderRow): Promise<Outcome<'saved'>>
 
 /** Asks before removing anything (SET-28); true only for a yes. */
 async function confirm(d: SetupIO, question: string): Promise<Outcome<boolean>> {
+  if (d.keys) return pickYesNo(d.keys, question)
   const a = await d.ask(`${question} [y/N] `)
   if (a === null) return 'eof'
   return /^y(es)?$/i.test(a.trim())
@@ -304,7 +320,12 @@ const SUBSCRIPTION = 'With your Claude or ChatGPT subscription'
  * or a server goes on to its models; the backup also offers none. With
  * `keys`, the list is setup's first screen and Enter finishes.
  */
-async function pick(d: SetupDeps, slot: Slot, now: string | undefined, keys: Record<string, string> = {}, prompt?: string, note: string[] = []): Promise<Outcome<string | null>> {
+async function pick(
+  d: SetupDeps,
+  slot: Slot,
+  now: string | undefined,
+  { keys = {}, prompt, note = [], leave }: { keys?: Record<string, string>; prompt?: string; note?: string[]; leave?: string } = {},
+): Promise<Outcome<string | null>> {
   // The provider or server the slot's model is on now is marked, as a local model is.
   const on = (name: string) => !!now?.endsWith(` on ${name}`)
   // The note is for the first drawing; going back into the list drops it.
@@ -343,7 +364,7 @@ async function pick(d: SetupDeps, slot: Slot, now: string | undefined, keys: Rec
       ...(menu.none ? [{ ...menu.none, heading: 'No backup', act: { kind: 'model', value: null } as Act }] : []),
     ]
     const title = slot === 0 ? 'Choose the model navi answers with:' : 'Choose a backup, for when the model does not answer:'
-    const i = await choose(d, title, rows, { keys, prompt, note: shownOnce(note) })
+    const i = await choose(d, title, rows, { keys, prompt, leave, note: shownOnce(note) })
     if (typeof i !== 'number') return i
     const act = rows[i].act
     let got: Outcome<string | null> = 'back'
@@ -414,9 +435,9 @@ export async function runSetup(given: SetupDeps, { check = false } = {}): Promis
     // SET-30: the first screen is the list; b is the backup's, Enter finishes.
     // SET-29: with nothing answering, the way out says what it leaves behind.
     const backup = `a backup, for when the model does not answer (now: ${status.fallback?.label ?? 'none'})`
-    const finish = status.answering ? '\nNumber, b for a backup, or Enter to finish: ' : '\nNumber, b for a backup, or Enter to leave without a model: '
+    const leave = status.answering ? 'finish' : 'leave without a model'
     let slot: Slot = 0
-    let got = await pick(d, 0, status.primary.label, { b: backup }, finish, news)
+    let got = await pick(d, 0, status.primary.label, { keys: { b: backup }, prompt: `\nNumber, b for a backup, or Enter to ${leave}: `, note: news, leave })
     news = []
     if (got === 'b') {
       slot = 1

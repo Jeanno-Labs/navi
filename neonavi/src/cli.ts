@@ -19,6 +19,7 @@ import { chainModel, fellBackLine, type ChainModel } from './fallback.ts'
 import { drawAnnouncements, readConfig, reset } from 'neorouter'
 import { configuredBrowser, disconnect, findBrowser, installBrowser, makeTab, showBrowser } from './browser.ts'
 import { CLI_NEXT_STEP, realDeps, runSetup } from './setup.ts'
+import { canPick, terminalKeys } from './picker.ts'
 import { describe, entryLabel, escalationFor, modelLabel, slotName, updateConfig } from './setup-core.ts'
 import { readLedger, readUndoneEntries, recordUndone, ROUTE_DAYS, stats, usage } from './ledger.ts'
 import { makeJobs, matches, serveToken, tailnetAddresses, titleOf, working, type JobDeps } from './jobs.ts'
@@ -87,13 +88,35 @@ async function setup(argv: string[]) {
   // Setup reports the backend itself; the router's own line would say it twice.
   process.env.NEOROUTER_QUIET = '1'
   let line = makeLine({ input: process.stdin, output: process.stdout })
+  // SET-40, SET-46: the arrow-key picker on a terminal; numbered lines otherwise.
+  const term = canPick(process.env, process.stdin.isTTY, process.stdout.isTTY) ? terminalKeys(process.stdin, process.stdout) : undefined
+  // Raw from the first pick until a line is asked, so keys pressed while
+  // setup checks something are neither echoed nor lost to a cooked terminal.
+  // The line editor would take the picker's keys too; it is let go meanwhile.
+  let raw = false
+  const cooked = () => {
+    if (!raw || !term) return
+    term.close()
+    raw = false
+    line = makeLine({ input: process.stdin, output: process.stdout })
+  }
   try {
     const deps = realDeps({
-      ask: (q) => line.ask(q),
-      askSecret: (q) => line.ask(q, { secret: true }),
+      keys: term && {
+        ...term,
+        open: () => {
+          if (!raw) line.close()
+          raw = true
+          term.open()
+        },
+        close: () => {},
+      },
+      ask: (q) => (cooked(), line.ask(q)),
+      askSecret: (q) => (cooked(), line.ask(q, { secret: true })),
       print: (s) => console.log(s),
       // SET-38: the terminal is the login's while it runs; ^C stops it, not setup.
       run: async ([command, ...args]) => {
+        cooked()
         line.close()
         const keep = () => {}
         process.on('SIGINT', keep)
@@ -112,6 +135,7 @@ async function setup(argv: string[]) {
     // Nobody at a pipe to answer the questions, so only report (SET-3).
     return await runSetup(deps, { check: check.value !== undefined || process.stdin.isTTY !== true })
   } finally {
+    cooked()
     line.close()
   }
 }

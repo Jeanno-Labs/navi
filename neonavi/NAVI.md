@@ -448,7 +448,9 @@ hand-picked models in `src/providers.ts` of neorouter, then all of them), Local
 OpenAI-compatible endpoint, checked by listing its models). `--check` only
 reports, for scripts. The choices, checks and writes live in `src/setup-core.ts`
 (`neonavi/setup`), which the Raycast jack-in drives too; `src/setup.ts` is only
-the terminal.
+the terminal. On a terminal its choices are an arrow-key picker
+(`src/picker.ts`: highlight, Up/Down, Enter, type to filter, inline Yes/No);
+without one, or with `NAVI_SETUP_PLAIN=1`, numbered lines.
 
 The harness — system prompt, NAVI.md context, tools, judged shell approval,
 compaction and the step loop — is a library, `neonavi/harness`

@@ -344,3 +344,8 @@ its NSH items below are kept as the record, and its spec is there now.
 - [x] grep/glob without ripgrep, honouring `.gitignore`.
 - [x] `navi setup`: primary and fallback from Providers, Local or Custom,
       one core shared with Raycast, and `--check`, run by the installer.
+- [x] 2026-12-03: `navi setup` choices are an arrow-key picker: the
+      selected row highlighted, Up/Down and Enter, digits and letters still,
+      Esc back, live filter for long model lists, inline Yes/No, raw mode
+      always restored; numbered lines without a terminal or with
+      `NAVI_SETUP_PLAIN=1`. Same look as `neosh --setup`. (SET-40 to SET-47)

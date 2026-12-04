@@ -19,6 +19,7 @@ import {
   type CoreDeps,
 } from '../src/setup-core.ts'
 import { makeLine } from '../src/approve.ts'
+import { canPick, decodeKeys, pickList, type Key, type Keys } from '../src/picker.ts'
 import { optionsFor, type Chosen, type Entry, type Failure } from '../src/spec.ts'
 import { CallError, type Verdict } from 'neorouter'
 
@@ -60,8 +61,49 @@ interface World {
   loginWorks?: boolean
 }
 
+/**
+ * A terminal keeping what is on screen, with enough of VT100 for the picker's
+ * redraws: text, newline, carriage return, cursor up, clear below.
+ */
+function terminal(rows = 24, columns = 80) {
+  const lines = ['']
+  let row = 0
+  let raw = ''
+  const write = (s: string) => {
+    raw += s
+    for (const m of s.matchAll(/\x1b\[\??([\d;]*)([A-Za-z])|([^\x1b])/g)) {
+      if (m[3] === '\n') lines[++row] ??= ''
+      else if (m[3] === '\r') continue
+      else if (m[3] !== undefined) lines[row] += m[3]
+      else if (m[2] === 'A') row -= Number(m[1] || 1)
+      else if (m[2] === 'J') lines.splice(row, Infinity, '')
+    }
+  }
+  return { write, screen: () => lines.join('\n'), raw: () => raw, size: () => ({ rows, columns }) }
+}
+
+/** Scripted keys on a fake terminal; counts opens and closes, which must pair. */
+function keyboard(script: Key[], t = terminal()) {
+  const state = { opened: 0, closed: 0, open: false }
+  const keys: Keys = {
+    open: () => {
+      assert.ok(!state.open, 'opened twice')
+      state.opened++
+      state.open = true
+    },
+    close: () => {
+      state.closed++
+      state.open = false
+    },
+    next: async () => (script.length ? script.shift()! : null),
+    write: t.write,
+    size: t.size,
+  }
+  return { keys, state, ...t }
+}
+
 /** A fake world behind the real core, and a scripted user in front of the CLI. */
-function fake(answers: Answer[], w: World = {}) {
+function fake(answers: Answer[], w: World = {}, kb?: ReturnType<typeof keyboard>) {
   const out: string[] = []
   const saved: Record<string, any>[] = []
   /** Each resolve, and whether it was allowed to launch. */
@@ -143,7 +185,11 @@ function fake(answers: Answer[], w: World = {}) {
     if (cli && w.loginWorks) cli.loggedIn = true
     return w.loginWorks ? 0 : 1
   }
-  const d: SetupDeps = { ask: next, askSecret: next, print: (s) => out.push(s), core, run }
+  const print = (s: string) => {
+    out.push(s)
+    kb?.write(`${s}\n`)
+  }
+  const d: SetupDeps = { ask: next, askSecret: next, print, core, run, keys: kb?.keys }
   return { d, core, out: () => out.join('\n'), saved, config: () => config, resolves, runs }
 }
 
@@ -812,4 +858,159 @@ test('claude and codex links in words, and not a custom endpoint name', () => {
   assert.equal(modelLabel({ backend: 'codex', modelId: 'default', local: false }), "Codex's default model")
   assert.match(setupCore({} as CoreDeps).checkCustomName('claude')!, /taken by Claude Code/)
   assert.match(setupCore({} as CoreDeps).checkCustomName('codex')!, /taken by Codex/)
+})
+
+// SET-40 to SET-47: the arrow-key picker, driven by keys.
+
+/** The screen without styling. */
+const plain = (s: string) => s.replace(/\x1b\[[\d;?]*[A-Za-z]/g, '')
+
+// SET-40, SET-41
+test('the picker starts on the current row; Down, Down, Enter picks two rows below it', async () => {
+  const kb = keyboard(['down', 'down', 'enter', 'escape'])
+  const f = fake([], { config: { model: ['local:a'] }, local: ['a', 'b'] }, kb)
+  assert.equal(await runSetup(f.d), 0)
+  assert.deepEqual(f.config().model, ['local'])
+  // The selected row: the marker, then the row in bold reverse video, its marks kept.
+  assert.ok(kb.raw().includes('\x1b[1m❯ \x1b[0m\x1b[1;7m 1  a  (current)\x1b[0m'), kb.raw())
+  assert.ok(kb.raw().includes('\n   2  b\n'))
+  // SET-44: collapsed to the title and the answer, dim.
+  assert.ok(kb.raw().includes('\x1b[2mChoose the model navi answers with: any local model (fastest)\x1b[0m'))
+  assert.match(kb.screen(), /^Choose the model navi answers with: any local model \(fastest\)$/m)
+  assert.doesNotMatch(plain(kb.screen()), /^\s+2  b$/m)
+  // SET-47: the numbered question is not asked.
+  assert.doesNotMatch(f.out(), /Number, /)
+  assert.deepEqual([kb.state.opened, kb.state.open], [kb.state.closed, false])
+})
+
+// SET-41: wrapping, headings skipped, j/k and ^P/^N
+test('moving wraps around the list and never lands on a heading', async () => {
+  const kb = keyboard(['up', 'enter', 'escape'])
+  const f = fake([], { config: { model: ['local:a'] }, local: ['a', 'b'] }, kb)
+  await runSetup(f.d)
+  // Up from the first row is the last: Add a server, past the headings.
+  assert.match(kb.screen(), /^Choose the model navi answers with: Add a server$/m)
+
+  const g = fake([], { config: { model: ['local:a'] }, local: ['a', 'b'] }, keyboard(['j', 'ctrl-n', 'k', 'enter', 'escape']))
+  await runSetup(g.d)
+  assert.deepEqual(g.config().model, ['local:b'])
+  // From the last local model, Down is the first provider, not its heading.
+  const h = fake([null], { config: { model: ['local:a'] }, local: ['a'] }, keyboard(['down', 'down', 'enter']))
+  await runSetup(h.d)
+  assert.match(h.out(), /Create a key at .*openai/)
+})
+
+// SET-41: a number picks at once when no longer one could match
+test('digits pick by number', async () => {
+  const kb = keyboard(['2', 'escape'])
+  const f = fake([], { local: ['a', 'b'] }, kb)
+  await runSetup(f.d)
+  assert.deepEqual(f.config().model, ['local:b'])
+})
+
+// SET-42, SET-43
+test('typing filters a long model list live, Esc clears the filter, and the list scrolls', async () => {
+  const many = Array.from({ length: 40 }, (_, i) => `model-${String(i).padStart(2, '0')}`)
+  const kb = keyboard(['enter', 'z', 'z', 'escape', 's', 'p', 'e', 'x', 'backspace', 'c', 'enter', 'escape'], terminal(20))
+  const f = fake([], { config: { model: ['homelab:model-00'], custom: { homelab: { baseURL: 'http://box/v1' } } }, endpoints: { 'http://box/v1': [...many, 'special-one'] } }, kb)
+  // To homelab: the current provider is marked, and starts selected.
+  await runSetup(f.d)
+  assert.deepEqual(f.config().model, ['homelab:special-one'])
+  const raw = plain(kb.raw())
+  assert.match(raw, /Filter: zz/)
+  assert.match(raw, /nothing matches/)
+  assert.match(raw, /Esc to clear the filter/)
+  assert.match(raw, /Filter: spex/)
+  assert.match(raw, /Filter: spec\b/)
+  assert.match(raw, /Filter: type to search/)
+  // Taller than the terminal: a window of it, with how many are below.
+  assert.match(raw, /↓ \d+ more/)
+  assert.doesNotMatch(f.out(), /text to search/)
+
+  // No frame is taller than the terminal, and the selected row stays in it.
+  const small = keyboard([...Array(25).fill('down'), 'enter'], terminal(10))
+  assert.equal(await pickList(small.keys, { title: 'T', rows: many.map((label) => ({ label })), filter: true, leave: 'go back' }), 25)
+  const frames = small.raw().split(/\r(?:\x1b\[\d+A)?\x1b\[J/).filter(Boolean)
+  for (const drawn of frames) assert.ok(drawn.split('\n').length <= 9, drawn)
+  const last = plain(frames.at(-2)!)
+  assert.match(last, /↑ \d+ more/)
+  assert.match(last, /❯ 26  model-25/)
+})
+
+// SET-45
+test('y/N is Yes and No on one line: arrows toggle, y and n answer at once, Enter takes the selection', async () => {
+  const custom = { homelab: { baseURL: 'http://box/v1' }, spare: { baseURL: 'http://spare/v1' } }
+  const config = { model: ['local', 'homelab:m1'], custom }
+  // End is Remove a server; Down to spare.
+  const no = keyboard(['end', 'enter', 'down', 'enter', 'enter', 'escape'])
+  const f = fake([], { config }, no)
+  await runSetup(f.d)
+  assert.deepEqual(Object.keys(f.config().custom), ['homelab', 'spare'])
+  assert.ok(no.raw().includes('Remove spare?  Yes  \x1b[1;7mNo\x1b[0m'), no.raw())
+  assert.match(no.screen(), /^Remove spare\? No$/m)
+
+  const yes = keyboard(['end', 'enter', 'down', 'enter', 'left', 'enter', 'escape'])
+  const g = fake([], { config }, yes)
+  await runSetup(g.d)
+  assert.ok(yes.raw().includes('Remove spare?  \x1b[1;7mYes\x1b[0m  No'))
+  assert.deepEqual(Object.keys(g.config().custom), ['homelab'])
+  assert.match(g.out(), /Removed spare\./)
+
+  const y = fake([], { config }, keyboard(['end', 'enter', 'down', 'enter', 'y', 'escape']))
+  await runSetup(y.d)
+  assert.deepEqual(Object.keys(y.config().custom), ['homelab'])
+  const esc = fake([], { config }, keyboard(['end', 'enter', 'down', 'enter', 'left', 'escape', 'escape']))
+  await runSetup(esc.d)
+  assert.deepEqual(Object.keys(esc.config().custom), ['homelab', 'spare'])
+})
+
+// SET-41: Esc is what Enter on an empty line was
+test('Esc goes back from the backup list, and finishes from the first', async () => {
+  const kb = keyboard(['b', 'escape', 'escape'])
+  const f = fake([], {}, kb)
+  assert.equal(await runSetup(f.d), 1)
+  assert.match(plain(kb.raw()), /Choose a backup, for when the model does not answer:/)
+  assert.match(plain(kb.raw()), /Esc to leave without a model/)
+  assert.match(f.out(), /No model yet, so navi can't answer/)
+  assert.equal(f.saved.length, 0)
+})
+
+// SET-12, SET-46: ^C leaves, and the terminal is put back even when reading fails
+test('^C leaves without writing, and the keys are always closed', async () => {
+  const kb = keyboard(['down', 'ctrl-c'])
+  const f = fake([], { local: ['a'] }, kb)
+  assert.equal(await runSetup(f.d), 0)
+  assert.equal(f.saved.length, 0)
+  assert.deepEqual([kb.state.opened, kb.state.closed], [1, 1])
+
+  const broken = keyboard([])
+  broken.keys.next = async () => {
+    throw new Error('read failed')
+  }
+  await assert.rejects(pickList(broken.keys, { title: 'T', rows: [{ label: 'x' }], leave: 'go back' }), /read failed/)
+  assert.deepEqual([broken.state.opened, broken.state.closed, broken.state.open], [1, 1, false])
+})
+
+// SET-44: what changed stays on screen above the list, which collapses
+test('the news of a pick is printed above the next list', async () => {
+  const kb = keyboard(['up', 'enter', 'escape'])
+  const f = fake([], { local: ['a'] }, kb)
+  await runSetup(f.d)
+  assert.match(plain(kb.screen()), /The model is now a on this computer \(was any local model \(fastest\)\)\.\n.*\n.*It answered the test question: Hello there!/)
+})
+
+test('raw key input reads as key names', () => {
+  assert.deepEqual(decodeKeys('\x1b[A\x1b[B\r\n\x1bOC\x1b[D\x7fx\x03\x04\x10\x0e\x1b[5~\x1b[200~ab\x1b[201~\x1b'), [
+    'up', 'down', 'enter', 'right', 'left', 'backspace', 'x', 'ctrl-c', 'ctrl-d', 'ctrl-p', 'ctrl-n', 'pageup', 'a', 'b', 'escape',
+  ])
+})
+
+// SET-46
+test('the picker only on a terminal that can draw it', () => {
+  assert.equal(canPick({}, true, true), true)
+  assert.equal(canPick({ NO_COLOR: '1' }, true, true), true)
+  assert.equal(canPick({}, false, true), false)
+  assert.equal(canPick({}, true, false), false)
+  assert.equal(canPick({ TERM: 'dumb' }, true, true), false)
+  assert.equal(canPick({ NAVI_SETUP_PLAIN: '1' }, true, true), false)
 })

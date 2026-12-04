@@ -96,6 +96,10 @@ Examples:
   rest) and **Your own server** (any OpenAI-compatible URL with its key: saved ones, "Add a
   server", "Remove a server"). Pick a number to use it as the model; `b` opens the same list
   for the backup, which also offers none.
+- On a terminal each choice is a picker: Up and Down (or j and k) move the highlight, Enter
+  picks, a number still picks directly, and Esc goes back or finishes. In a long model list,
+  type to filter it. A yes/no question is `Yes  No` on one line: arrows toggle, y or n answer.
+  `NAVI_SETUP_PLAIN=1` (or `TERM=dumb`, or no terminal) asks with numbered lines instead.
 - A provider without a key asks for one, hidden, and checks it before saving, then lists its
   models. "Add a server" asks a name, base URL and optional key, and checks it.
 - To use your own API URL and key as the model: `navi setup`, "Add a server", then its model.

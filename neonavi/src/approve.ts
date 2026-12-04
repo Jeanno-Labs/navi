@@ -117,6 +117,10 @@ export function makeLine({
     rl.write(null, { ctrl: true, name: 'u' })
     rl.write(null, { ctrl: true, name: 'k' })
   }
+  const onPaste = (_s: string, key?: { name?: string }) => {
+    if (key?.name === 'paste-start') pasting = true
+    else if (key?.name === 'paste-end') pasting = false
+  }
   const open = () => {
     if (!rl) {
       rl = createInterface({
@@ -134,15 +138,14 @@ export function makeLine({
       })
       rl.on('close', () => {
         closed = true
+        // A line made again after this one (setup's picker) must not leave one listener per line.
+        input.off('keypress', onPaste)
         if (terminal) output.write(PASTE_OFF)
         for (const w of waiting.splice(0)) w(null)
       })
       if (terminal) {
         output.write(PASTE_ON)
-        input.on('keypress', (_s: string, key?: { name?: string }) => {
-          if (key?.name === 'paste-start') pasting = true
-          else if (key?.name === 'paste-end') pasting = false
-        })
+        input.on('keypress', onPaste)
       }
       rl.on('SIGINT', () => {
         const typed = !!rl!.line || pasted.length > 0 || pasting
