@@ -438,9 +438,11 @@ left off; bare `navi` starts fresh, and `navi -r` opens the loop with
 the history. Another project's context never leaks in.
 
 `./install.sh` puts a `navi` launcher in `~/.local/bin` that runs this
-checkout through its own tsx (no Bun needed); piped from curl it clones the
-repo to `~/.local/share/navi` first. `--uninstall` removes only what it made.
-It finishes with `navi setup --check`.
+checkout through its own tsx. Piped from curl it downloads the newest
+released single-file navi for this computer instead (no Node, BIN-5), or,
+with none released or `NAVI_FROM_SOURCE=1`, clones the repo to
+`~/.local/share/navi` and runs that. `--uninstall` removes only what it
+made. It finishes with `navi setup --check`.
 
 `navi setup` shows the primary and fallback models and lets you change
 either, from Claude or Codex (your Claude Code or ChatGPT login, listed when the

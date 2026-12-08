@@ -9,6 +9,8 @@ import { join } from 'node:path'
 
 const CLI = join(import.meta.dirname, '..', 'src', 'cli.ts')
 const TSX = join(import.meta.dirname, '..', '..', 'node_modules', '.bin', 'tsx')
+/** How navi is started: from its source, or the single-file navi in `NAVI_BIN` (BIN-2). */
+const NAVI = process.env.NAVI_BIN ? [process.env.NAVI_BIN] : [TSX, CLI]
 
 /** Runs navi as a user would, in a home of its own with no keys, stdin a pipe (never a terminal). */
 async function navi(args: string[], { config = {}, input = '', home, quiet = true, env: extra = {} }: { config?: object; input?: string; home?: string; quiet?: boolean; env?: Record<string, string> } = {}) {
@@ -17,7 +19,7 @@ async function navi(args: string[], { config = {}, input = '', home, quiet = tru
   await writeFile(join(home, '.navi', 'config.json'), JSON.stringify(config))
   // Only what running needs: no provider key may leak in from the real environment.
   const env: Record<string, string | undefined> = { PATH: process.env.PATH, HOME: home, NEOROUTER_QUIET: quiet ? '1' : undefined, ...extra }
-  const child = spawn(TSX, [CLI, ...args], { env, cwd: home })
+  const child = spawn(NAVI[0], [...NAVI.slice(1), ...args], { env, cwd: home })
   let stdout = ''
   let stderr = ''
   child.stdout.on('data', (c) => (stdout += c))
@@ -179,7 +181,7 @@ async function naviOnTerminal(
   const env = { PATH: process.env.PATH, HOME: home, NEOROUTER_QUIET: '1', TERM: 'xterm', ...extraEnv }
   // script(1) needs real pipes, and node's stdio on macOS is a socket. Its
   // status, navi's, is written down: the pipeline's would be the last cat's.
-  const child = spawn('sh', ['-c', 'cat | { script -q /dev/null "$@"; echo $? > "$HOME/.navi-exit"; } | cat', 'sh', TSX, CLI, ...args], { env, cwd: home, detached: true })
+  const child = spawn('sh', ['-c', 'cat | { script -q /dev/null "$@"; echo $? > "$HOME/.navi-exit"; } | cat', 'sh', ...NAVI, ...args], { env, cwd: home, detached: true })
   let shown = ''
   let prompts = 0
   child.stdout.on('data', (c) => {
@@ -679,7 +681,7 @@ test('navi sessions lists running ones first and goes to one by number', async (
   await mkdir(bin)
   await writeFile(join(bin, 'tmux'), `#!/bin/sh\necho "$*" >> "${join(home, 'tmux.log')}"\n`, { mode: 0o755 })
   const tmux = { PATH: `${bin}:${process.env.PATH}`, TMUX: '/tmp/tmux-test/default,1,0' }
-  const child = spawn(TSX, [CLI, '-n', '-p', 'tell me slowly'], { env: { PATH: process.env.PATH, HOME: home, NEOROUTER_QUIET: '1', TMUX_PANE: '%9', TMUX: '/tmp/tmux-test/default,1,0' }, cwd: home })
+  const child = spawn(NAVI[0], [...NAVI.slice(1), '-n', '-p', 'tell me slowly'], { env: { PATH: process.env.PATH, HOME: home, NEOROUTER_QUIET: '1', TMUX_PANE: '%9', TMUX: '/tmp/tmux-test/default,1,0' }, cwd: home })
   child.stdin.end()
   const ended = new Promise((r) => child.on('close', r))
   const plain = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, '')

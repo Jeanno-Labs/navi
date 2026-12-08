@@ -18,7 +18,7 @@ Run language models locally with no configuration.
 
 ## Install
 
-You need Node 22+ and something for navi to talk to. Any one of these works:
+You need something for navi to talk to (and Node 22+ only to run it from source). Any one of these works:
 
 - a local server, found by itself: [Ollama](https://ollama.com), [LM Studio](https://lmstudio.ai), llama.cpp, vLLM or Jan
 - a key for OpenAI, Anthropic, Google Gemini, OpenRouter, Groq, DeepSeek, Mistral or xAI, in its usual
@@ -33,13 +33,15 @@ npm install
 
 ### navi in the terminal
 
-One line, no checkout needed (Node 22+ and git):
+One line, no checkout and no Node needed:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Jeanno-Labs/navi/main/navi/install.sh | sh
 ```
 
-From a checkout, `./navi/install.sh` does the same with the code you have. Either way you get a
+It downloads the single-file navi for your Mac or Linux machine (arm64 or x64) and checks its
+SHA-256. With no release for your machine, or with `NAVI_FROM_SOURCE=1`, it clones the source instead,
+which needs Node 22+ and git. From a checkout, `./navi/install.sh` runs the code you have. Either way you get a
 `navi` command in `~/.local/bin`; run the installer again to update, or pass `--uninstall` to remove it
 (`… | sh -s -- --uninstall`).
 

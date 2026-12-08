@@ -1,10 +1,12 @@
 import { execFile, spawn } from 'node:child_process'
-import { access, copyFile, lstat, mkdir, readFile, readlink, rm, stat } from 'node:fs/promises'
+import { access, copyFile, lstat, mkdir, readFile, readlink, rm, stat, writeFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
 import { createRequire } from 'node:module'
-import { basename, dirname, extname, join } from 'node:path'
+import { basename, dirname, extname, join, resolve } from 'node:path'
 import type { Browser, Dialog, Locator, Page } from 'playwright-core'
 import { configDir, readConfig } from 'neorouter'
 import { cancels, changes, checkNote, checkOn, cutOff, describeAction, isCheck, find, focused, pageAnswer, pageLines, textLines, window, type Action } from './page.ts'
+import { built, PLAYWRIGHT } from './built.ts'
 
 export type { Action } from './page.ts'
 
@@ -254,6 +256,7 @@ export async function connect(o: BrowserOptions): Promise<Browser> {
           await closeStuck(port, profile)
         }
       }
+      await keepBrowsers(o.home)
       const exe = await findBrowser(o.executable ?? (await configuredBrowser(o.home)))
       if (!exe) throw new Error(NO_BROWSER)
       const b = await attach(await launch(exe, profile, o.headless ?? false))
@@ -843,12 +846,39 @@ export async function showBrowser(o: BrowserOptions, url = 'about:blank'): Promi
   await page.bringToFront()
 }
 
+/**
+ * BIN-6: in the single-file navi, Playwright's record of who uses its
+ * browsers names a folder of the machine it was built on, so another
+ * Playwright's clean-up would delete navi's Chromium. navi keeps a record of
+ * its own, `~/.navi/playwright`, holding the `browsers.json` it was built with.
+ */
+export async function keepBrowsers(home = homedir()): Promise<void> {
+  if (!built.single || !built.browsers) return
+  const env = process.env.PLAYWRIGHT_BROWSERS_PATH
+  if (env === '0') return
+  const registry = env
+    ? resolve(env)
+    : process.platform === 'darwin'
+      ? join(home, 'Library', 'Caches', 'ms-playwright')
+      : join(process.env.XDG_CACHE_HOME || join(home, '.cache'), 'ms-playwright')
+  const mine = join(configDir(home), 'playwright')
+  try {
+    await mkdir(mine, { recursive: true, mode: 0o700 })
+    await writeFile(join(mine, 'browsers.json'), JSON.stringify(built.browsers, null, 2))
+    await mkdir(join(registry, '.links'), { recursive: true })
+    await writeFile(join(registry, '.links', 'navi'), mine)
+  } catch {}
+}
+
 /** Installs or updates the Chromium navi uses, with Playwright's own installer (BRW-12). */
-export function installBrowser(): Promise<boolean> {
-  const require = createRequire(import.meta.url)
-  const cli = join(dirname(require.resolve('playwright-core/package.json')), 'cli.js')
+export async function installBrowser(): Promise<boolean> {
+  await keepBrowsers()
+  // BIN-3: in the single-file navi, Playwright's command line is navi's own.
+  const args = built.single
+    ? [PLAYWRIGHT, 'install', 'chromium']
+    : [join(dirname(createRequire(import.meta.url).resolve('playwright-core/package.json')), 'cli.js'), 'install', 'chromium']
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [cli, 'install', 'chromium'], { stdio: 'inherit' })
+    const child = spawn(process.execPath, args, { stdio: 'inherit' })
     child.on('exit', (code) => resolve(code === 0))
     child.on('error', () => resolve(false))
   })

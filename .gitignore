@@ -1,2 +1,4 @@
 node_modules/
 *.log
+navi/dist/
+*.bun-build

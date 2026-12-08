@@ -24,6 +24,7 @@ The spec is the source of truth for what `navi` does. Code and tests follow it.
 | `memory.md` | Facts about you navi keeps between conversations, added only with your yes |
 | `undo.md` | Putting back the files navi changed in its last turn |
 | `mcp.md` | navi as an MCP server |
+| `binary.md` | navi as one executable, built and installed without Node |
 
 ## Requirements
 

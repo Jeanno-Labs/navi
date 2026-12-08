@@ -1,8 +1,14 @@
 #!/bin/sh
-# Puts `navi` on your PATH. Needs Node 22+ (and git when run through curl).
+# Puts `navi` on your PATH.
 #
 #   curl -fsSL https://raw.githubusercontent.com/Jeanno-Labs/navi/main/navi/install.sh | sh
-#   ./install.sh               the same, from a checkout you already have
+#   ./install.sh               from a checkout you already have
+#
+# Piped from curl it installs the newest released single-file navi for this
+# computer (macOS or Linux, arm64 or x64), checked against its SHA-256; that
+# needs no Node (BIN-5). From a checkout, with NAVI_FROM_SOURCE=1, or with no
+# binary released for this computer, it installs from source, which needs
+# Node 22+ (and git when run through curl).
 #
 # Run it again to update. To remove navi:
 #
@@ -10,19 +16,24 @@
 #   ./install.sh --uninstall
 #
 # The command is a small launcher in ~/.local/bin (override with NAVI_BIN_DIR)
-# that runs navi through the checkout's own tsx, so Bun is not required. Piped
-# from curl, the checkout is cloned to ~/.local/share/navi (NAVI_SRC).
+# that runs the binary, kept in ~/.local/share/navi-bin (NAVI_BINARY_DIR), or
+# navi from source through the checkout's own tsx. Piped from curl, a source
+# install clones the checkout to ~/.local/share/navi (NAVI_SRC). Installing
+# one kind removes the other.
 set -eu
 
 repo_url=${NAVI_REPO:-https://github.com/Jeanno-Labs/navi.git}
 src_dir=${NAVI_SRC:-"$HOME/.local/share/navi"}
 bin_dir=${NAVI_BIN_DIR:-"$HOME/.local/bin"}
+bin_home=${NAVI_BINARY_DIR:-"$HOME/.local/share/navi-bin"}
+releases=${NAVI_RELEASES:-https://api.github.com/repos/Jeanno-Labs/navi/releases}
 target="$bin_dir/navi"
 # Written into the launcher and the clone, so we only replace or remove our own.
 marker="# installed by navi's install.sh"
 # Launchers from before the folder was renamed (neonavi/ is navi/ now).
 old_marker="# installed by navi/neonavi/install.sh"
 clone_marker="$src_dir/.git/navi-install"
+binary_marker="$bin_home/.navi-install"
 
 say() { printf '%s\n' "$*"; }
 fail() { printf 'install.sh: %s\n' "$*" >&2; exit 1; }
@@ -37,14 +48,98 @@ if [ "${1:-}" = "--uninstall" ]; then
   else
     say "navi is not installed in $bin_dir"
   fi
-  # Only a clone this script made; a checkout you cloned yourself is yours.
+  # Only a clone or binary this script made; a checkout you cloned yourself is yours.
   if [ -f "$clone_marker" ]; then
     rm -rf "$src_dir"
     say "Removed $src_dir"
   fi
+  if [ -f "$binary_marker" ]; then
+    rm -rf "$bin_home"
+    say "Removed $bin_home"
+  fi
   exit 0
 fi
 [ $# -eq 0 ] || fail "unknown option: $1 (try --uninstall)"
+
+if [ -e "$target" ] && ! ours; then
+  fail "$target already exists and was not installed by this script. Remove it, or set NAVI_BIN_DIR to install elsewhere."
+fi
+
+# With no prompt and no terminal, navi prints its usage line: proof it starts.
+check() {
+  "$target" </dev/null 2>&1 | grep -q '^usage: navi' || fail "installed $target, but it did not start; try running it directly"
+}
+
+finish() {
+  say "Installed navi → $target"
+  # Tells someone with no model yet what to do next, rather than leaving it to
+  # their first question to fail. Only reports; never asks (SET-2).
+  say ""
+  "$target" setup --check </dev/null || true
+  say ""
+  case ":$PATH:" in
+    *":$bin_dir:"*) say "Try it: navi -p \"what is in this directory\"" ;;
+    *)
+      say ""
+      say "$bin_dir is not on your PATH yet. Add this line to ~/.zshrc (or your shell's startup file),"
+      say "then open a new terminal:"
+      say ""
+      say "  export PATH=\"$bin_dir:\$PATH\""
+      ;;
+  esac
+}
+
+sha() { { shasum -a 256 "$1" 2>/dev/null || sha256sum "$1"; } | cut -d' ' -f1; }
+
+# BIN-5: the address of the newest released binary for this computer, or
+# nothing. Releases come newest first; navi's are tagged navi-v*.
+binary_url() {
+  case $(uname -s) in Darwin) os=darwin ;; Linux) os=linux ;; *) return 0 ;; esac
+  case $(uname -m) in arm64 | aarch64) arch=arm64 ;; x86_64 | amd64) arch=x64 ;; *) return 0 ;; esac
+  command -v curl >/dev/null 2>&1 || return 0
+  curl -fsSL "$releases" 2>/dev/null |
+    grep -o "\"browser_download_url\": *\"[^\"]*/download/navi-v[^/\"]*/navi-$os-$arch\"" |
+    head -n 1 | sed 's/.*"\([^"]*\)"$/\1/' || true
+}
+
+here=$(cd "$(dirname "$0")" 2>/dev/null && pwd) || here=
+checkout=
+if [ -n "$here" ] && [ -f "$here/src/cli.ts" ] && [ -f "$here/../package.json" ]; then checkout=1; fi
+url=
+if [ -z "$checkout" ] && [ "${NAVI_FROM_SOURCE:-}" != 1 ]; then url=$(binary_url); fi
+
+if [ -n "$url" ]; then
+  if [ -e "$bin_home" ] && [ ! -f "$binary_marker" ]; then
+    fail "$bin_home already exists and was not made by this script. Remove it, or set NAVI_BINARY_DIR."
+  fi
+  say "Downloading ${url##*/} from ${url%/*}…"
+  mkdir -p "$bin_home"
+  touch "$binary_marker"
+  curl -fsSL "$url" -o "$bin_home/navi.new" || fail "could not download $url"
+  want=$(curl -fsSL "$url.sha256" | cut -d' ' -f1) || fail "could not download $url.sha256"
+  got=$(sha "$bin_home/navi.new")
+  if [ -z "$want" ] || [ "$got" != "$want" ]; then
+    rm -f "$bin_home/navi.new"
+    fail "the download's SHA-256 is $got, not ${want:-the one released}; nothing was installed"
+  fi
+  chmod +x "$bin_home/navi.new"
+  mv "$bin_home/navi.new" "$bin_home/navi"
+  mkdir -p "$bin_dir"
+  cat >"$target" <<EOF
+#!/bin/sh
+$marker
+exec "$bin_home/navi" "\$@"
+EOF
+  chmod +x "$target"
+  check
+  # One install at a time: a source one this replaces goes.
+  if [ -f "$clone_marker" ]; then
+    rm -rf "$src_dir"
+    say "Removed the source install in $src_dir"
+  fi
+  finish
+  exit 0
+fi
 
 command -v node >/dev/null 2>&1 || fail "Node.js is not installed. Get it from https://nodejs.org or run: brew install node"
 major=$(node -p 'process.versions.node.split(".")[0]')
@@ -54,14 +149,9 @@ major=$(node -p 'process.versions.node.split(".")[0]')
 # path: brew upgrade removes the versioned folder, the link stays.
 node_bin=$(command -v node)
 
-if [ -e "$target" ] && ! ours; then
-  fail "$target already exists and was not installed by this script. Remove it, or set NAVI_BIN_DIR to install elsewhere."
-fi
-
 # Run from a checkout, use it. Piped from curl there is no checkout beside us,
 # so fetch one (or update the one fetched last time).
-here=$(cd "$(dirname "$0")" 2>/dev/null && pwd) || here=
-if [ -n "$here" ] && [ -f "$here/src/cli.ts" ] && [ -f "$here/../package.json" ]; then
+if [ -n "$checkout" ]; then
   root=$(cd "$here/.." && pwd)
 else
   command -v git >/dev/null 2>&1 || fail "git is not installed. On a Mac, run: xcode-select --install"
@@ -97,23 +187,10 @@ PATH="$(dirname "$node_bin"):\$PATH"; export PATH
 exec "$node_bin" "$tsx" --tsconfig "$here/tsconfig.json" "$here/src/cli.ts" "\$@"
 EOF
 chmod +x "$target"
-
-# With no prompt and no terminal, navi prints its usage line: proof it starts.
-"$target" </dev/null 2>&1 | grep -q '^usage: navi' || fail "installed $target, but it did not start; try running it directly"
-
-say "Installed navi → $target"
-# Tells someone with no model yet what to do next, rather than leaving it to
-# their first question to fail. Only reports; never asks (SET-2).
-say ""
-"$target" setup --check </dev/null || true
-say ""
-case ":$PATH:" in
-  *":$bin_dir:"*) say "Try it: navi -p \"what is in this directory\"" ;;
-  *)
-    say ""
-    say "$bin_dir is not on your PATH yet. Add this line to ~/.zshrc (or your shell's startup file),"
-    say "then open a new terminal:"
-    say ""
-    say "  export PATH=\"$bin_dir:\$PATH\""
-    ;;
-esac
+check
+# One install at a time: a single-file one this replaces goes.
+if [ -f "$binary_marker" ]; then
+  rm -rf "$bin_home"
+  say "Removed the single-file install in $bin_home"
+fi
+finish

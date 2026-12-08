@@ -32,3 +32,12 @@ jobs:
 
       - name: Typecheck
         run: npm run typecheck
+
+      # BIN-2: the single-file navi passes the command-line tests too.
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Test the single-file navi
+        working-directory: navi
+        run: |
+          npm run build:bin
+          NAVI_BIN="$PWD/dist/navi" npx tsx --test test/cli.test.ts

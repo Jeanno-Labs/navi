@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs'
 import { readdir } from 'node:fs/promises'
 import { basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { built } from './built.ts'
 import { homedir } from 'node:os'
 import { systemPrompt, today } from './args.ts'
 import { collectContext } from './context.ts'
@@ -209,8 +210,8 @@ export interface Harness {
   session: (history?: ModelMessage[], o?: { answered?: { model: string; at: number } }) => Session
 }
 
-/** navi's manual (PRM-15), beside its source. */
-export const MANUAL = fileURLToPath(new URL('../MANUAL.md', import.meta.url))
+/** navi's manual (PRM-15), beside its source or built in (BIN-1). */
+export const MANUAL = built.manual ?? fileURLToPath(new URL('../MANUAL.md', import.meta.url))
 
 export async function createHarness(o: HarnessOptions): Promise<Harness> {
   // Read from where an "always" is saved (TL-43), so the two never differ.

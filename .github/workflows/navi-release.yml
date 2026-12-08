@@ -1,0 +1,84 @@
+# On a navi-v* tag, tests navi, builds the single-file navi for macOS and
+# Linux (arm64 and x64) and publishes them with their SHA-256s, which
+# navi/install.sh downloads (BIN-4, BIN-5).
+name: navi release
+
+on:
+  push:
+    tags: ['navi-v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+
+      - uses: oven-sh/setup-bun@v2
+
+      - run: npm ci
+
+      # navi's grep and glob tools run ripgrep, and their tests do too.
+      - run: brew install ripgrep
+
+      # The browser tests drive a real, headless Chromium.
+      - run: npx playwright-core install chromium
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        working-directory: navi
+        run: sh scripts/build-bin.sh darwin-arm64 darwin-x64 linux-x64 linux-arm64
+
+      # BIN-2: the binary for this runner passes the command-line tests.
+      - name: Test the single-file navi
+        working-directory: navi
+        run: NAVI_BIN="$PWD/dist/navi-darwin-arm64" npx tsx --test test/cli.test.ts
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: navi
+          path: navi/dist/navi-*
+
+  # Each Linux binary starts on a machine of its own kind.
+  linux:
+    needs: build
+    strategy:
+      matrix:
+        include:
+          - { runner: ubuntu-latest, target: linux-x64 }
+          - { runner: ubuntu-24.04-arm, target: linux-arm64 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: navi
+      - run: |
+          sha256sum -c "navi-${{ matrix.target }}.sha256"
+          chmod +x "navi-${{ matrix.target }}"
+          "./navi-${{ matrix.target }}" </dev/null 2>&1 | grep '^usage: navi'
+          "./navi-${{ matrix.target }}" --help | grep -q navi
+
+  publish:
+    needs: [build, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: navi
+          path: dist
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/navi-* \
+            --title "navi ${GITHUB_REF_NAME#navi-}" --generate-notes
