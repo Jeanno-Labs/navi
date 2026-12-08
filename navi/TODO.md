@@ -328,7 +328,8 @@ its NSH items below are kept as the record, and its spec is there now.
 - [ ] A Raycast release tag (`raycast-v*`), when the owner asks.
 
 ## Done
-- 2026-12-04: the folder `neonavi/` is `navi/`, and its package `navi`; `neonavi/install.sh` stays, running `navi/install.sh`, for neosh 0.4.x and old links. The launcher's marker no longer names the folder; old launchers are still recognised.
+
+- 2026-12-08: `navi sessions` lists the navi running now first (waiting on you, answering, idle; last prompt, tmux pane), from `~/.navi/live/`; `navi sessions <n>` switches tmux to one, or prints how to continue a saved one (SES-19 to SES-22).- 2026-12-04: the folder `neonavi/` is `navi/`, and its package `navi`; `neonavi/install.sh` stays, running `navi/install.sh`, for neosh 0.4.x and old links. The launcher's marker no longer names the folder; old launchers are still recognised.
 - 2026-12-04: setup ends once the model chosen answers its test question, with a line on adding a backup later (`navi setup`, then `b`); the backup, or a model that does not answer, shows the list again (SET-48).
 - 2026-12-04: install.sh's launcher runs the Node it was installed with (its PATH link, first on navi's PATH too), not whichever node comes first later; a Pi's apt Node 18 no longer breaks navi outside neosh.
 

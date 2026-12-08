@@ -668,3 +668,51 @@ test('--session keeps one conversation by name, and NAVI_RECENT is told before t
   assert.match(bad.stderr, /--once needs -p/)
   assert.match(both.stderr, /--new and --session: pick one/)
 })
+
+// SES-19 to SES-22: a navi mid-answer is listed as running, goes to its tmux pane, and leaves no trace when it ends.
+test('navi sessions lists running ones first and goes to one by number', async () => {
+  const fake = await fakeModel({ hang: true })
+  const home = await mkdtemp(join(tmpdir(), 'navi-cli-'))
+  await mkdir(join(home, '.navi'), { recursive: true })
+  await writeFile(join(home, '.navi', 'config.json'), JSON.stringify(fake.config))
+  const bin = join(home, 'bin')
+  await mkdir(bin)
+  await writeFile(join(bin, 'tmux'), `#!/bin/sh\necho "$*" >> "${join(home, 'tmux.log')}"\n`, { mode: 0o755 })
+  const tmux = { PATH: `${bin}:${process.env.PATH}`, TMUX: '/tmp/tmux-test/default,1,0' }
+  const child = spawn(TSX, [CLI, '-n', '-p', 'tell me slowly'], { env: { PATH: process.env.PATH, HOME: home, NEOROUTER_QUIET: '1', TMUX_PANE: '%9', TMUX: '/tmp/tmux-test/default,1,0' }, cwd: home })
+  child.stdin.end()
+  const ended = new Promise((r) => child.on('close', r))
+  const plain = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, '')
+  try {
+    let listed = ''
+    for (let i = 0; i < 100 && !/thinking/.test(listed); i++) {
+      await new Promise((r) => setTimeout(r, 100))
+      listed = plain((await navi(['sessions'], { config: fake.config, home })).stdout)
+    }
+    assert.match(listed, /^Running\n1  … thinking +\d+ s  .*navi-cli-\w+.*“tell me slowly”.*tmux %9\n/, listed)
+    assert.match(listed, /`navi sessions <n>` goes to one/)
+    // --new keeps nothing saved, so --json has nothing to say.
+    assert.equal((await navi(['sessions', '--json'], { config: fake.config, home })).stdout, '')
+    const went = await navi(['sessions', '1'], { config: fake.config, home, env: tmux })
+    assert.equal(went.code, 0, went.stderr)
+    assert.equal(await readFile(join(home, 'tmux.log'), 'utf8'), '-S /tmp/tmux-test/default switch-client -t %9\n')
+    const none = await navi(['sessions', '2'], { config: fake.config, home })
+    assert.equal(none.code, 1)
+    assert.match(none.stderr, /No session 2: `navi sessions` numbers them 1 to 1\./)
+  } finally {
+    child.kill('SIGTERM')
+    await ended
+    fake.close()
+  }
+  assert.deepEqual(await readdir(join(home, '.navi', 'live')), [])
+  // A saved one, not running: the command that continues it.
+  const done = await fakeModel()
+  assert.equal((await navi(['-p', 'what is here'], { config: done.config, home })).code, 0)
+  done.close()
+  const saved = plain((await navi(['sessions'], { config: done.config, home })).stdout)
+  assert.doesNotMatch(saved, /Running/)
+  assert.match(saved, /^1 \* .*navi-cli-\w+  4 messages · just now$/m)
+  const back = await navi(['sessions', '1'], { config: done.config, home })
+  assert.equal(back.code, 0, back.stderr)
+  assert.match(back.stdout, /^cd .*navi-cli-\w+ && navi -r\n$/)
+})

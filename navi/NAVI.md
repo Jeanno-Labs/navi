@@ -313,8 +313,11 @@ questions, and marks a sort routing would start elsewhere now (LED-16):
       questions: 15 turns · 100% answered
 
 Each directory keeps its own conversation. `navi sessions` lists them, newest
-first; `navi sessions clear` forgets this directory's, `clear <directory>`
-another's, `clear --all` every one.
+first, after the navi running now: waiting on you first, then answering, then
+idle, each with what it was last asked and its tmux pane. `navi sessions <n>`
+goes to that one: switches tmux to a running one, or prints the line that
+continues a saved one (SES-19 to SES-22). `navi sessions clear` forgets this
+directory's, `clear <directory>` another's, `clear --all` every one.
 `navi sessions show [<directory>]` prints one as Markdown, prompts, answers
 and the tools used between them, to read or keep:
 `navi sessions show > notes.md` (`spec/session.md` SES-15 to SES-17).

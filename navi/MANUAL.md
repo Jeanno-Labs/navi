@@ -287,9 +287,14 @@ Undo and redo:
   `navi -r` continues it.
 - When history nears 70% of the model's context window, the older part is summarised in
   place (`· compacted N messages`).
-- `navi sessions` lists them, newest first. `navi sessions show [<directory>]` prints one as
-  Markdown (`navi sessions show > notes.md`). `navi sessions clear` deletes this directory's,
-  `clear <directory>` another's, `clear --all` every one. `--json` lists them for programs.
+- `navi sessions` lists them, newest first, after the navi running now (in any terminal,
+  tmux pane, or neosh): those waiting on you first, then those answering, then those at
+  their prompt, each with how long, what it was last asked and its tmux pane.
+  `navi sessions <n>` goes to one: tmux switches to a running one; for a saved one it prints
+  the line that continues it (`cd <dir> && navi -r`).
+- `navi sessions show [<directory>]` prints one as Markdown (`navi sessions show > notes.md`).
+  `navi sessions clear` deletes this directory's, `clear <directory>` another's, `clear --all`
+  every one. `--json` lists them for programs.
 - navi also reads every `NAVI.md` from the working directory up to the repository root (or
   home) as project context, cut at 8000 characters.
 

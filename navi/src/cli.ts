@@ -13,6 +13,7 @@ import { serveMcp, type Ask } from './mcp.ts'
 import { DEFAULT_PORT, installAgent, listen, realServeDeps, uninstallAgent } from './serve.ts'
 import { ago, clearAllSessions, clearSession, listSessions, addPrompt, loadPrompts, loadSession, saveSession, sessionFile } from './session.ts'
 import { exchanges, exchangesMarkdown, transcript } from './transcript.ts'
+import { lasted, listLive, makeLive, type Live } from './live.ts'
 import { attachStdin, MAX_UPLOAD } from './attach.ts'
 import { attach, createHarness, CUT_NOTE, DEFAULT_STEPS, type Attachment, type HarnessEvent } from './harness.ts'
 import { chainModel, fellBackLine, type ChainModel } from './fallback.ts'
@@ -162,7 +163,7 @@ const HELP = [
 const USAGE = [
   'usage: navi [-p "what you want done"] [-a file]... [-r|--resume | -n|--new] [--once] [--session NAME] [--model local|best|<provider>:<model>[,...]] [--max-steps N]',
   '       navi setup [--check]',
-  '       navi sessions [show [<directory>] | clear [<directory> | --all]]',
+  '       navi sessions [<n> | show [<directory>] | clear [<directory> | --all]]',
   '       navi serve [--port N] [--install | --uninstall]',
   '       navi mcp [--browser]',
   '       navi browser [--install]',
@@ -192,7 +193,7 @@ const ABOUT = [
   '  --model SPEC       use another model chain for this run',
   '  --max-steps N      model responses per turn (default 32)',
   'navi setup           choose models and keys; --check only reports',
-  'navi sessions        list saved conversations; show one as Markdown; clear one or --all',
+  'navi sessions        running and saved conversations; go to one by number; show one as Markdown; clear one or --all',
   'navi serve           an OpenAI-compatible server on 127.0.0.1 for other apps, and jobs;',
   '                     --tailnet lets your phone reach it over Tailscale',
   'navi mcp             navi as a tool for MCP clients such as Claude Code;',
@@ -920,32 +921,83 @@ async function browser(argv: string[]) {
   return 0
 }
 
-/** `navi sessions [clear [<directory> | --all]]` (SES-13, SES-14). */
+/** SES-21: one line for a running navi. */
+function liveLine(l: Live, tilde: (p: string) => string, now = new Date()): string {
+  const state = l.state === 'waiting' ? bold('? waiting ') : l.state === 'thinking' ? '… thinking' : dim('  idle    ')
+  const where = l.name ? `${l.name} ${dim(`(${tilde(l.cwd)})`)}` : tilde(l.cwd)
+  const asked = l.prompt ? `  ${dim(`“${l.prompt.length > 50 ? `${l.prompt.slice(0, 50)}…` : l.prompt}”`)}` : ''
+  return `${state} ${dim(lasted(l.since, now).padStart(7))}  ${where}${asked}${l.pane ? dim(`  tmux ${l.pane}`) : ''}`
+}
+
+/** SES-21: running ones first, then the saved ones not running, numbered on from them. */
+async function sessionRows(home: string) {
+  const running = listLive(home)
+  const runningFiles = new Set(running.map((l) => l.file).filter(Boolean))
+  const saved = (await listSessions(home)).filter((s) => !runningFiles.has(s.file))
+  return { running, saved }
+}
+
+/** SES-22: goes to a running one's tmux pane, or says how to reach a saved one. */
+async function goToSession(n: number, home: string, tilde: (p: string) => string) {
+  const { running, saved } = await sessionRows(home)
+  if (!Number.isInteger(n) || n < 1 || n > running.length + saved.length) {
+    console.error(`No session ${n}: \`navi sessions\` numbers them 1 to ${running.length + saved.length}.`)
+    return 1
+  }
+  if (n > running.length) {
+    const s = saved[n - running.length - 1]
+    if (s.name) console.log(`navi --session ${/^[\w.-]+$/.test(s.name) ? s.name : `'${s.name.replace(/'/g, `'\\''`)}'`} -r`)
+    else if (s.cwd) console.log(`cd ${/^[\w./~-]+$/.test(tilde(s.cwd)) ? tilde(s.cwd) : `'${s.cwd.replace(/'/g, `'\\''`)}'`} && navi -r`)
+    else return console.error(`Its directory is unknown: ${s.file}`), 1
+    console.error(dim('· not running: the line above continues it'))
+    return 0
+  }
+  const l = running[n - 1]
+  if (!l.pane) {
+    const tty = await new Promise<string>((r) => execFile('ps', ['-o', 'tty=', '-p', String(l.pid)], (_e, out) => r(String(out ?? '').trim())))
+    console.error(`It runs outside tmux${tty && tty !== '??' ? `, in the terminal on ${tty}` : ''} (pid ${l.pid}), so navi cannot switch to it.`)
+    return 1
+  }
+  const tmux = [...(l.socket ? ['-S', l.socket] : []), ...(process.env.TMUX ? ['switch-client', '-t', l.pane] : ['attach-session', '-t', l.pane])]
+  const code = await new Promise<number>((r) => spawn('tmux', tmux, { stdio: 'inherit' }).on('error', () => r(127)).on('close', (c) => r(c ?? 1)))
+  if (code === 127) console.error(`tmux is not on PATH: run tmux ${tmux.join(' ')}`)
+  return code === 0 ? 0 : 1
+}
+
+/** `navi sessions [<n> | show | clear]` (SES-13, SES-14, SES-21, SES-22). */
 async function sessions(argv: string[]) {
   const home = homedir()
   const cwd = process.cwd()
   const tilde = (p: string) => (p === home || p.startsWith(`${home}/`) ? `~${p.slice(home.length)}` : p)
-  // SES-18: for a program to offer one to resume, a line of JSON each.
+  // SES-18: for a program to offer one to resume, a line of JSON each; SES-21: `live` on running ones.
   if (argv.length === 1 && argv[0] === '--json') {
+    const running = new Map(listLive(home).filter((l) => l.file).map((l) => [l.file, l]))
     for (const s of await listSessions(home)) {
       const last = exchanges(await loadSession(s.file)).at(-1)?.prompt
-      console.log(JSON.stringify({ ...(s.name && { name: s.name }), ...(s.cwd && { cwd: s.cwd }), messages: s.messages, used: s.used.toISOString(), ago: ago(s.used), ...(last && { last }) }))
+      const l = running.get(s.file)
+      console.log(JSON.stringify({ ...(s.name && { name: s.name }), ...(s.cwd && { cwd: s.cwd }), messages: s.messages, used: s.used.toISOString(), ago: ago(s.used), ...(last && { last }), ...(l && { live: { pid: l.pid, state: l.state, since: l.since, ...(l.pane && { pane: l.pane }) } }) }))
     }
     return 0
   }
+  if (argv.length === 1 && /^\d+$/.test(argv[0])) return goToSession(Number(argv[0]), home, tilde)
   if (!argv.length) {
-    const all = await listSessions(home)
-    if (!all.length) {
+    const { running, saved } = await sessionRows(home)
+    if (!running.length && !saved.length) {
       console.log('No saved conversations yet.')
       return 0
     }
+    const width = String(running.length + saved.length).length
+    const num = (i: number) => String(i).padStart(width)
+    if (running.length) console.log(bold('Running'))
+    running.forEach((l, i) => console.log(`${num(i + 1)}  ${liveLine(l, tilde)}`))
+    if (running.length && saved.length) console.log(bold('\nSaved'))
     const here = sessionFile(cwd, home)
-    for (const s of all) {
+    saved.forEach((s, i) => {
       const mark = s.file === here ? '*' : ' '
-      const where = s.cwd ? tilde(s.cwd) : `(directory unknown) ${s.file}`
-      console.log(`${mark} ${where}  ${dim(`${s.messages} messages · ${ago(s.used)}`)}`)
-    }
-    console.log(dim('\n* this directory · read one with `navi sessions show [<directory>]` · clear one with `navi sessions clear [<directory>]`, all with `--all`'))
+      const where = s.name ? `${s.name} ${dim(s.cwd ? `(${tilde(s.cwd)})` : '')}` : s.cwd ? tilde(s.cwd) : `(directory unknown) ${s.file}`
+      console.log(`${num(running.length + i + 1)} ${mark} ${where}  ${dim(`${s.messages} messages · ${ago(s.used)}`)}`)
+    })
+    console.log(dim(`\n${saved.length ? '* this directory · ' : ''}\`navi sessions <n>\` goes to one · \`show [<directory>]\` reads one · \`clear [<directory> | --all]\` deletes`))
     return 0
   }
   if (argv[0] === 'show' && argv.length <= 2) {
@@ -971,7 +1023,7 @@ async function sessions(argv: string[]) {
     return 0
   }
   console.error(`unexpected: ${argv.join(' ')}`)
-  console.error('usage: navi sessions [show [<directory>] | clear [<directory> | --all]]')
+  console.error('usage: navi sessions [<n> | show [<directory>] | clear [<directory> | --all]]')
   return 1
 }
 
@@ -1069,6 +1121,8 @@ async function main() {
   const stored = anew ? [] : await loadSession(file)
   // A shell asking each time (CLI-38) has no need to hear it.
   if (stored.length && !once) console.error(asked ? asked.note(`· continuing (${stored.length} messages)`) : dim(`· continuing (${stored.length} messages)`))
+  // SES-19: what `navi sessions` lists while this runs.
+  const live = makeLive(homedir(), { cwd, ...(!apart && { file }), ...(named.value && { name: named.value }), model: modelLabel(chosen) })
 
   let adding: Promise<void> = Promise.resolve()
   // The turn running now, which ^C stops (CLI-25).
@@ -1134,6 +1188,7 @@ async function main() {
     // The question would otherwise be drawn beside a spinning frame.
     approve: async (command, { change, action, memory, project, signal }) => {
       asking++
+      live.set('waiting')
       spin.stop()
       endLine()
       if (away()) void notify('navi is waiting for you', short(change ? `write ${command}` : memory !== undefined ? `remember ${memory}` : action ? command : `run ${command}`), named.value ?? 'navi', true)
@@ -1147,6 +1202,7 @@ async function main() {
               : await asker.approve(command, signal)
       } finally {
         asking--
+        live.set('thinking')
         spin.start()
       }
     },
@@ -1247,6 +1303,7 @@ async function main() {
     if (!again) pending = []
     const before = session.history
     const kept = await latestKept()
+    live.set('thinking', prompt)
     spin.start()
     try {
       const told = shellNote
@@ -1292,6 +1349,7 @@ async function main() {
       }
     } finally {
       running = null
+      live.set('idle')
       spin.stop()
     }
     endLine()
@@ -1421,6 +1479,7 @@ async function main() {
       else if (await turn(prompt)) answeredHere++
     }
   } finally {
+    live.close()
     line.close()
   }
 }

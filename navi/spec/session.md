@@ -41,6 +41,7 @@ summarised, in place, by the session's model.
 - SES-13: `navi sessions` lists every saved history, most recently used
   first: its directory (or that it is unknown), how many messages, and how
   long ago it was used. This directory's is marked. Nothing is changed.
+  Running ones come first (SES-21).
 - SES-14: `navi sessions clear` deletes this directory's history;
   `navi sessions clear <directory>` that directory's; `navi sessions clear
   --all` every one. Each says what it deleted, or that there was nothing.
@@ -64,3 +65,29 @@ summarised, in place, by the session's model.
   `cwd` (when known), `messages`, `used` (ISO time), `ago` (as SES-13 says
   it) and `last`, the last thing the user asked (navi's notes left out), so
   a program such as neosh can offer one to resume (NSH-55).
+
+## Running ones
+
+- SES-19: While navi holds a conversation (on a terminal, from a pipe, or
+  asked from a shell such as neosh), it keeps `~/.navi/live/<pid>.json`
+  (directory 0700, file 0600): its pid, directory, saved conversation (none
+  with `--new`), `--session` name, model, state, since when, the last prompt
+  (cut at 80 characters), and its tmux pane and server (`$TMUX_PANE`,
+  `$TMUX`). The state is `idle` at the `navi>` prompt, `thinking` while a turn
+  runs, `waiting` while a question waits on the user. The file is written
+  whole (aside, then renamed) and removed when navi exits.
+- SES-20: A file whose process is gone is not listed, and the reader deletes
+  it.
+- SES-21: `navi sessions` lists the running ones first, under `Running`:
+  waiting on the user first, then thinking, then idle, longest in that state
+  first; each with its state, how long in it, its directory (or `--session`
+  name), its last prompt and its tmux pane. The saved ones follow under
+  `Saved` as SES-13 says, without those running. Every line is numbered,
+  running and saved in one count. `--json` (SES-18) adds `live` (`pid`,
+  `state`, `since`, `pane` when in tmux) to a saved one that is running.
+- SES-22: `navi sessions <n>` goes to that one. A running one in tmux is
+  switched to (`tmux switch-client -t <pane>`, or `attach-session` from
+  outside tmux); one outside tmux is named by its terminal and pid, exit 1.
+  For a saved one it prints the command that continues it (`cd <dir> && navi
+  -r`, or `navi --session <name> -r`). A number not listed is an error, exit
+  1.
