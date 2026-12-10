@@ -78,7 +78,7 @@ export function systemPrompt(
       : []),
     'When you have the answer, state it plainly. Do not narrate your tool use.',
     ...(context
-      ? ['', 'What this project is, from its own NAVI.md files:', context]
+      ? ['', 'What this project is, from its own instruction files:', context]
       : []),
   ].join('\n')
 }

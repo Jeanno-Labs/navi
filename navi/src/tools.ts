@@ -9,13 +9,13 @@ import { fetchUrl, webSearch, type SearchBackend } from './web.ts'
 import { makeSearch } from './search.ts'
 import { diffLines, hasUnseen, summarize, type FileChange } from './diff.ts'
 import { addFact, checkFact, readMemory } from './memory.ts'
-import { CONTEXT_FILE } from './context.ts'
+import { CONTEXT_FILES } from './context.ts'
 import type { Action, Tab } from './browser.ts'
 import { cancels } from './page.ts'
 import { attach } from './attach.ts'
 
 /** Files agents read into their instructions: navi's own, and Claude Code's and others'. */
-const CONTEXT_NAMES = new Set([CONTEXT_FILE, 'CLAUDE.md', 'AGENTS.md', 'GEMINI.md'])
+const CONTEXT_NAMES = new Set([...CONTEXT_FILES, 'GEMINI.md'])
 
 const run = promisify(exec)
 
@@ -56,6 +56,40 @@ function clip(s: string): string {
   return s.length > MAX_OUTPUT ? `${s.slice(0, MAX_OUTPUT)}\n…[truncated]` : s
 }
 
+const SHELL_TIMEOUT = 120_000
+/** exec kills a command past this; its own default, 1 MB, is less than a verbose build prints. */
+const SHELL_BUFFER = 50 * 1024 * 1024
+
+/** TL-51 */
+function ends(s: string, room: number): string {
+  if (s.length <= room) return s
+  const start = Math.floor(room / 4)
+  return `${s.slice(0, start)}\n…[${s.length - room} characters left out]…\n${s.slice(s.length - (room - start))}`
+}
+
+/** TL-50, TL-51 */
+export function printed(stdout: string, stderr: string): string {
+  if (!stdout.trim() && !stderr.trim()) return '(no output)'
+  if (!stdout.trim() || !stderr.trim()) return ends(stdout.trim() ? stdout : stderr, MAX_OUTPUT)
+  const half = MAX_OUTPUT / 2
+  const out = ends(stdout, Math.max(half, MAX_OUTPUT - stderr.length))
+  const err = ends(stderr, Math.max(half, MAX_OUTPUT - stdout.length))
+  return `${out}${out.endsWith('\n') ? '' : '\n'}[stderr]\n${err}`
+}
+
+const timedOut = (ms: number) => `command stopped: still running after ${ms / 1000} s`
+
+/** TL-50 */
+function howItEnded(e: any, timeout: number): string {
+  if (e.name === 'AbortError') return 'command stopped'
+  if (e.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') return `command stopped: it printed more than ${SHELL_BUFFER / 1024 / 1024} MB`
+  // Before the exit code: a program that handles SIGTERM exits with one of its own.
+  if (e.killed) return timedOut(timeout)
+  if (typeof e.code === 'number') return `command failed (exit ${e.code})`
+  if (e.signal) return `command failed (${e.signal})`
+  return `command failed (${e.message})`
+}
+
 export interface ToolOptions {
   /** false removes web_search, so only the model talks to the network (TL-30). */
   web?: boolean
@@ -65,6 +99,8 @@ export interface ToolOptions {
   cwd?: string
   /** false forces the built-in grep/glob even where rg is installed (TL-31). */
   ripgrep?: boolean
+  /** In milliseconds (TL-50). */
+  shellTimeout?: number
   /** false removes write_file and edit_file (TL-40). */
   write?: boolean
   /** Asked before DuckDuckGo (TL-44). */
@@ -104,7 +140,7 @@ const UPLOAD_MAX = 50 * 1024 * 1024
 
 export function makeTools(
   gate: Gate,
-  { web = true, fetch = true, cwd = process.cwd(), ripgrep, write = true, search: backend, browser, look = true, see, memory, project, wrote }: ToolOptions = {},
+  { web = true, fetch = true, cwd = process.cwd(), ripgrep, shellTimeout = SHELL_TIMEOUT, write = true, search: backend, browser, look = true, see, memory, project, wrote }: ToolOptions = {},
 ) {
   const search = makeSearch({ cwd, ripgrep })
   const at = (path: string) => resolve(cwd, tilde(path))
@@ -284,11 +320,13 @@ export function makeTools(
         if (!(await gate.approve(command, abortSignal, toolCallId)))
           return `The user declined to run: ${command}. Do not retry it; try another approach.`
         try {
-          const { stdout, stderr } = await run(command, { cwd, timeout: 120_000, signal: abortSignal })
-          return clip(stdout || stderr || '(no output)')
+          const running = run(command, { cwd, timeout: shellTimeout, maxBuffer: SHELL_BUFFER, signal: abortSignal })
+          const { stdout, stderr } = await running
+          // A server that shuts down cleanly on SIGTERM exits 0, which exec calls a success.
+          return `${running.child.killed ? `${timedOut(shellTimeout)}:\n` : ''}${printed(stdout, stderr)}`
         } catch (e: any) {
           // The model needs to see the failure to recover from it.
-          return clip(`command failed: ${e.stderr || e.message}`)
+          return `${howItEnded(e, shellTimeout)}:\n${printed(e.stdout ?? '', e.stderr ?? '')}`
         }
       },
     }),
