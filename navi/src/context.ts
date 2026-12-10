@@ -16,8 +16,7 @@ async function exists(path: string): Promise<boolean> {
 async function contextIn(dir: string): Promise<{ file: string; text: string } | undefined> {
   for (const name of CONTEXT_FILES) {
     const file = join(dir, name)
-    const text = await readFile(file, 'utf8').catch(() => '')
-    if (text.trim()) return { file, text: text.trim() }
+    if (await exists(file)) return { file, text: (await readFile(file, 'utf8')).trim() }
   }
 }
 
@@ -36,7 +35,7 @@ export async function collectContext(cwd: string, stopAt = homedir()): Promise<s
 
   for (let dir = cwd; ; dir = dirname(dir)) {
     const found = await contextIn(dir)
-    if (found) {
+    if (found?.text) {
       // CTX-7: nearest first, so what is cut is what is furthest from the work.
       const { file, text } = found
       sections.unshift(`# ${file}\n${text.length > room ? `${text.slice(0, room)}\n…[context truncated: the rest is in ${file}]` : text}`)

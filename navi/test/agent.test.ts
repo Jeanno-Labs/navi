@@ -109,8 +109,11 @@ test('only /model and /help at the prompt are commands', () => {
     assert.equal(commandFrom(line), null, line)
 })
 
-const shell = (command: string, signal?: AbortSignal) =>
-  (makeTools({ approve: async () => true }).run_shell.execute as any)({ command }, { toolCallId: 't', messages: [], abortSignal: signal }) as Promise<string>
+const shell = (command: string, o: { signal?: AbortSignal; shellTimeout?: number } = {}) =>
+  (makeTools({ approve: async () => true }, { shellTimeout: o.shellTimeout }).run_shell.execute as any)(
+    { command },
+    { toolCallId: 't', messages: [], abortSignal: o.signal },
+  ) as Promise<string>
 
 // TL-50
 test('run_shell gives what a command printed, both streams told apart', async () => {
@@ -118,6 +121,7 @@ test('run_shell gives what a command printed, both streams told apart', async ()
   assert.equal(await shell('echo oops >&2'), 'oops\n')
   assert.equal(await shell('echo hi; echo oops >&2'), 'hi\n[stderr]\noops\n')
   assert.equal(await shell('true'), '(no output)')
+  assert.equal(await shell("printf ' \\n' >&2"), '(no output)')
 })
 
 // TL-50: a test runner's report is on stdout, and used to be lost when it failed.
@@ -131,8 +135,20 @@ test('a failing command says its exit code and keeps stdout as well as stderr', 
 // TL-50
 test('a stopped command says so, with what it had printed', async () => {
   const stop = new AbortController()
-  setTimeout(() => stop.abort(), 300)
-  assert.match(await shell('echo started; exec sleep 5', stop.signal), /^command stopped:\n/)
+  setTimeout(() => stop.abort(), 500)
+  assert.equal(await shell('echo started; exec sleep 5', { signal: stop.signal }), 'command stopped:\nstarted\n')
+})
+
+// TL-50: a server that handles SIGTERM exits with a code of its own, 0 included.
+test('a command that times out says so, however it takes being stopped', async () => {
+  const server = (code: number) => `exec node -e "process.on('SIGTERM', () => process.exit(${code})); console.log('listening'); setTimeout(() => {}, 20000)"`
+  for (const command of ['echo listening; exec sleep 20', server(143), server(0)])
+    assert.equal(await shell(command, { shellTimeout: 1500 }), 'command stopped: still running after 1.5 s:\nlistening\n', command)
+})
+
+// TL-50
+test('a command that prints without end is stopped and says so', async () => {
+  assert.match(await shell('yes'), /^command stopped: it printed more than 50 MB:\ny\n/)
 })
 
 // TL-50: exec's own limit is 1 MB, which a verbose build passes.

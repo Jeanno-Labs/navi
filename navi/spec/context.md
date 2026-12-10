@@ -5,7 +5,7 @@
   before its own.
 - CTX-6: A directory with no `NAVI.md` gives its `AGENTS.md`, or with neither
   its `CLAUDE.md`: one file a directory, so a project set up for another agent
-  needs nothing new.
+  needs nothing new. An empty `NAVI.md` still counts, and keeps the others out.
 - CTX-2: The walk stops at the first directory containing `.git`, at the home
   directory, or at the filesystem root, whichever comes first. That directory's
   file is included; nothing above it is.

@@ -102,4 +102,16 @@ test('a directory without NAVI.md gives its AGENTS.md, else its CLAUDE.md, and o
   const out = await collectContext(root)
   assert.match(out, /NAVI\.md\nFROM-NAVI$/)
   assert.doesNotMatch(out, /FROM-AGENTS|FROM-CLAUDE/)
+
+  await writeFile(join(root, 'NAVI.md'), '')
+  assert.equal(await collectContext(root), '')
+})
+
+// CTX-6
+test('a NAVI.md that cannot be read is an error, not a reason to use another file', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'navi-c-'))
+  await mkdir(join(root, '.git'))
+  await mkdir(join(root, 'NAVI.md'))
+  await writeFile(join(root, 'CLAUDE.md'), 'FROM-CLAUDE')
+  await assert.rejects(collectContext(root), /EISDIR/)
 })
