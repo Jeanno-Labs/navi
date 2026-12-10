@@ -9,13 +9,13 @@ import { fetchUrl, webSearch, type SearchBackend } from './web.ts'
 import { makeSearch } from './search.ts'
 import { diffLines, hasUnseen, summarize, type FileChange } from './diff.ts'
 import { addFact, checkFact, readMemory } from './memory.ts'
-import { CONTEXT_FILE } from './context.ts'
+import { CONTEXT_FILES } from './context.ts'
 import type { Action, Tab } from './browser.ts'
 import { cancels } from './page.ts'
 import { attach } from './attach.ts'
 
 /** Files agents read into their instructions: navi's own, and Claude Code's and others'. */
-const CONTEXT_NAMES = new Set([CONTEXT_FILE, 'CLAUDE.md', 'AGENTS.md', 'GEMINI.md'])
+const CONTEXT_NAMES = new Set([...CONTEXT_FILES, 'GEMINI.md'])
 
 const run = promisify(exec)
 
@@ -54,6 +54,36 @@ const MAX_LINES = 400
 /** A small model will happily read a 3 MB file into a 4k context otherwise. */
 function clip(s: string): string {
   return s.length > MAX_OUTPUT ? `${s.slice(0, MAX_OUTPUT)}\n…[truncated]` : s
+}
+
+const SHELL_TIMEOUT = 120_000
+/** exec kills a command past this; its own default, 1 MB, is less than a verbose build prints. */
+const SHELL_BUFFER = 50 * 1024 * 1024
+
+/** TL-51: `s` in `room` characters, the middle left out. */
+function ends(s: string, room: number): string {
+  if (s.length <= room) return s
+  const start = Math.floor(room / 4)
+  return `${s.slice(0, start)}\n…[${s.length - room} characters left out]…\n${s.slice(s.length - (room - start))}`
+}
+
+/** TL-50, TL-51: what a command printed, for the model. */
+export function printed(stdout: string, stderr: string): string {
+  if (!stdout.trim() || !stderr.trim()) return ends(stdout.trim() ? stdout : stderr, MAX_OUTPUT) || '(no output)'
+  const half = MAX_OUTPUT / 2
+  const out = ends(stdout, Math.max(half, MAX_OUTPUT - stderr.length))
+  const err = ends(stderr, Math.max(half, MAX_OUTPUT - stdout.length))
+  return `${out}${out.endsWith('\n') ? '' : '\n'}[stderr]\n${err}`
+}
+
+/** TL-50: how a command that did not succeed ended. */
+function howItEnded(e: any): string {
+  if (e.name === 'AbortError') return 'command stopped'
+  if (e.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') return `command stopped: it printed more than ${SHELL_BUFFER / 1024 / 1024} MB`
+  if (typeof e.code === 'number') return `command failed (exit ${e.code})`
+  if (e.killed) return `command stopped: still running after ${SHELL_TIMEOUT / 1000} s`
+  if (e.signal) return `command failed (${e.signal})`
+  return `command failed (${e.message})`
 }
 
 export interface ToolOptions {
@@ -284,11 +314,11 @@ export function makeTools(
         if (!(await gate.approve(command, abortSignal, toolCallId)))
           return `The user declined to run: ${command}. Do not retry it; try another approach.`
         try {
-          const { stdout, stderr } = await run(command, { cwd, timeout: 120_000, signal: abortSignal })
-          return clip(stdout || stderr || '(no output)')
+          const { stdout, stderr } = await run(command, { cwd, timeout: SHELL_TIMEOUT, maxBuffer: SHELL_BUFFER, signal: abortSignal })
+          return printed(stdout, stderr)
         } catch (e: any) {
           // The model needs to see the failure to recover from it.
-          return clip(`command failed: ${e.stderr || e.message}`)
+          return `${howItEnded(e)}:\n${printed(e.stdout ?? '', e.stderr ?? '')}`
         }
       },
     }),

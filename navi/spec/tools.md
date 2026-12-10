@@ -8,7 +8,7 @@ send anything off the machine.
 ## Limits
 
 - TL-1: Any tool result longer than 8000 characters is cut there and marked
-  `…[truncated]`.
+  `…[truncated]`, but run_shell's, which keeps its end too (TL-51).
 - TL-2: grep and glob return at most 100 hits and say how many were dropped.
 - TL-3: read_file returns at most 400 lines per call.
 
@@ -52,10 +52,20 @@ send anything off the machine.
   (closed or redirected stdin), declines.
 - TL-15: A decline returns a message telling the model not to retry and to try
   another approach.
-- TL-16: Commands run through the shell with a 120s timeout. Output is stdout,
-  else stderr, else "(no output)".
-- TL-17: A failing command returns its stderr or error message as the tool
-  result so the model can recover; it is never thrown.
+- ~~TL-16: Output is stdout, else stderr.~~ Replaced by TL-50.
+- ~~TL-17: A failing command returns its stderr or error message.~~ Replaced
+  by TL-50: test runners print what failed on stdout.
+- TL-50: Commands run through the shell with a 120s timeout. The result is
+  what the command printed: stdout, then stderr under a `[stderr]` line when
+  it printed both, or "(no output)". One that did not succeed has a first
+  line saying how it ended (`command failed (exit 101):`, the signal that
+  ended it, the timeout, or over 50 MB printed), then the same; it is never
+  thrown, so the model can recover.
+- TL-51: What a command printed is kept to 8000 characters by leaving out
+  the middle, marked `…[N characters left out]…`: a quarter of the room goes
+  to the start and the rest to the end, where errors and test summaries are.
+  stdout and stderr each have half the room, and what one does not need goes
+  to the other.
 
 ## write_file / edit_file
 

@@ -236,7 +236,8 @@ Whatever you asked, a command always asks (unless the allowlist names it) when i
 - looks malicious: a remote shell, running a downloaded script, a secret sent off the
   machine, `authorized_keys`, erasing shell history, deleting `.git`.
 
-Commands time out after 120 seconds.
+Commands time out after 120 seconds. The model sees what a command printed, on stdout and
+stderr, and its exit code when it failed; past 8000 characters the middle is left out.
 
 ### The allowlist
 
@@ -296,7 +297,9 @@ Undo and redo:
   `navi sessions clear` deletes this directory's, `clear <directory>` another's, `clear --all`
   every one. `--json` lists them for programs.
 - navi also reads every `NAVI.md` from the working directory up to the repository root (or
-  home) as project context, cut at 8000 characters.
+  home) as project context. A directory without one gives its `AGENTS.md`, or else its
+  `CLAUDE.md`. They have 8000 characters between them, the nearest file first; navi is told
+  where to read the rest of one that was cut.
 
 ## Memory
 
@@ -437,7 +440,7 @@ prices win over navi's table:
 
 - By default (`["local"]`) nothing leaves this computer. Prompts leave only for a provider or
   a custom endpoint elsewhere, and navi announces REMOTE when they do.
-- Memory facts and NAVI.md go with every turn to whichever model answers.
+- Memory facts and project context (`NAVI.md`, `AGENTS.md` or `CLAUDE.md`) go with every turn to whichever model answers.
 - web_search sends only the query, fetch_url only the URL; the browser visits pages as any
   browser does.
 - The ledger keeps counts only, on this computer. A push says only status and job id unless

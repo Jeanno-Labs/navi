@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promptFrom, startsFresh } from '../src/args.ts'
 import * as args from '../src/args.ts'
-import { makeTools } from '../src/tools.ts'
+import { makeTools, printed } from '../src/tools.ts'
 
 async function fixture() {
   const dir = await mkdtemp(join(tmpdir(), 'navi-'))
@@ -52,7 +52,7 @@ test('list_dir lists real entries', async () => {
   assert.deepEqual(out.split('\n').sort(), ['a.txt', 'sub'])
 })
 
-// TL-16
+// TL-50
 test('run_shell runs the command once approved', async () => {
   const tools = makeTools({ approve: async () => true })
 
@@ -109,15 +109,52 @@ test('only /model and /help at the prompt are commands', () => {
     assert.equal(commandFrom(line), null, line)
 })
 
-// TL-1, TL-16, TL-17
-test('run_shell output is cut at 8000 characters, says when there is none, and reports failure', async () => {
-  const tools = makeTools({ approve: async () => true })
-  const exec = (command: string) => (tools.run_shell.execute as any)({ command }, { toolCallId: 't', messages: [] })
-  const long = await exec(`node -e "process.stdout.write('x'.repeat(9000))"`)
-  assert.equal(long, `${'x'.repeat(8000)}\n…[truncated]`)
-  assert.equal(await exec('true'), '(no output)')
-  assert.equal(await exec('echo oops >&2'), 'oops\n')
-  assert.match(await exec('ls /surely/not/here'), /^command failed: .*No such file/)
+const shell = (command: string, signal?: AbortSignal) =>
+  (makeTools({ approve: async () => true }).run_shell.execute as any)({ command }, { toolCallId: 't', messages: [], abortSignal: signal }) as Promise<string>
+
+// TL-50
+test('run_shell gives what a command printed, both streams told apart', async () => {
+  assert.equal(await shell('echo hi'), 'hi\n')
+  assert.equal(await shell('echo oops >&2'), 'oops\n')
+  assert.equal(await shell('echo hi; echo oops >&2'), 'hi\n[stderr]\noops\n')
+  assert.equal(await shell('true'), '(no output)')
+})
+
+// TL-50: a test runner's report is on stdout, and used to be lost when it failed.
+test('a failing command says its exit code and keeps stdout as well as stderr', async () => {
+  assert.equal(await shell('echo "not ok 3 - the real failure"; exit 1'), 'command failed (exit 1):\nnot ok 3 - the real failure\n')
+  assert.equal(await shell('echo "FAILED tests::foo"; echo "error: test failed" >&2; exit 101'), 'command failed (exit 101):\nFAILED tests::foo\n[stderr]\nerror: test failed\n')
+  assert.equal(await shell('exit 3'), 'command failed (exit 3):\n(no output)')
+  assert.equal(await shell('echo before; kill -9 $$'), 'command failed (SIGKILL):\nbefore\n')
+})
+
+// TL-50
+test('a stopped command says so, with what it had printed', async () => {
+  const stop = new AbortController()
+  setTimeout(() => stop.abort(), 300)
+  assert.match(await shell('echo started; exec sleep 5', stop.signal), /^command stopped:\n/)
+})
+
+// TL-50: exec's own limit is 1 MB, which a verbose build passes.
+test('a command may print more than 1 MB', async () => {
+  const out = await shell(`node -e "process.stdout.write('x'.repeat(2_000_000) + 'END')"`)
+  assert.match(out, /^x{2000}\n…\[1992003 characters left out\]…\nx+END$/)
+})
+
+// TL-51
+test('long output loses its middle, never the end where the errors are', async () => {
+  const out = await shell(`node -e "process.stdout.write('START' + 'x'.repeat(9000) + 'END')"; exit 1`)
+  assert.match(out, /^command failed \(exit 1\):\nSTARTx+\n…\[1008 characters left out\]…\nx+END$/)
+  assert.ok(out.length < 8100, `${out.length}`)
+})
+
+// TL-51
+test('one long stream never crowds out the other', () => {
+  const both = printed(`OUT${'o'.repeat(20_000)}FAILED`, `ERR${'e'.repeat(20_000)}LAST`)
+  for (const kept of [/^OUT/, /FAILED\n\[stderr\]\nERR/, /LAST$/]) assert.match(both, kept)
+  assert.ok(both.length < 8200, `${both.length}`)
+  const short = printed(`${'o'.repeat(7000)}FAILED`, 'warning: unused\n')
+  assert.doesNotMatch(short, /left out/)
 })
 
 // PRM-6, PRM-7

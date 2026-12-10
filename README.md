@@ -5,7 +5,7 @@ Run language models locally with no configuration.
 - **[neorouter](https://github.com/Jeanno-Labs/neorouter)** — an [AI SDK](https://ai-sdk.dev) provider that finds a model to talk to by
   itself: a server already running (Ollama, LM Studio, llama.cpp, vLLM, Jan) or a runtime it can launch, or the
   hosted provider you chose.
-- **[navi](navi/NAVI.md)** — `navi`, a command-line agent built on top of it, with file-search and
+- **[navi](navi/MANUAL.md)** — `navi`, a command-line agent built on top of it, with file-search and
   file-editing tools (every change shown as a diff), model-judged shell approval, images and PDFs
   as input, a browser of its own that it reads as text and drives with your approval,
   `navi serve`, which gives any app that takes an OpenAI base URL the same model, and

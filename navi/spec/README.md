@@ -12,7 +12,7 @@ The spec is the source of truth for what `navi` does. Code and tests follow it.
 | `tools.md` | The tools, their limits, and shell approval |
 | `browser.md` | navi's own browser: pages as text, actions judged and asked |
 | `session.md` | Per-directory history |
-| `context.md` | NAVI.md discovery |
+| `context.md` | NAVI.md (or AGENTS.md, CLAUDE.md) discovery |
 | `setup.md` | Setup: choosing models, shared by `navi setup` and Raycast |
 | `harness.md` | The harness as a library for front ends |
 | `ledger.md` | How each turn went, kept as counts on this computer |

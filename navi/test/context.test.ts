@@ -62,13 +62,44 @@ test('a project with no context file is silent, not an error', async () => {
   assert.equal(await collectContext(bare), '')
 })
 
-// CTX-4
-test('caps the total so a huge file cannot crowd out the conversation', async () => {
+// CTX-7
+test('caps the total so a huge file cannot crowd out the conversation, and says where the rest is', async () => {
   const root = await mkdtemp(join(tmpdir(), 'navi-c-'))
   await mkdir(join(root, '.git'))
   await writeFile(join(root, 'NAVI.md'), 'x'.repeat(20_000))
 
   const out = await collectContext(root)
 
-  assert.ok(out.length <= 8200, `expected a cap, got ${out.length}`)
+  assert.ok(out.length <= 8300, `expected a cap, got ${out.length}`)
+  assert.ok(out.endsWith(`…[context truncated: the rest is in ${join(root, 'NAVI.md')}]`))
+})
+
+// CTX-7
+test('when the files do not all fit, the one furthest from the work is cut', async () => {
+  const root = await monorepo()
+  await writeFile(join(root, 'NAVI.md'), `ROOT ${'r'.repeat(7000)} ROOT-END`)
+  await writeFile(join(root, 'pkg', 'NAVI.md'), `PKG ${'p'.repeat(5000)} PKG-END`)
+
+  const out = await collectContext(join(root, 'pkg'))
+
+  assert.match(out, /PKG-END$/)
+  assert.match(out, /ROOT r+/)
+  assert.doesNotMatch(out, /ROOT-END/)
+  assert.ok(out.indexOf('ROOT') < out.indexOf('PKG'))
+})
+
+// CTX-6
+test('a directory without NAVI.md gives its AGENTS.md, else its CLAUDE.md, and only one', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'navi-c-'))
+  await mkdir(join(root, '.git'))
+  await writeFile(join(root, 'CLAUDE.md'), 'FROM-CLAUDE')
+  assert.match(await collectContext(root), /CLAUDE\.md\nFROM-CLAUDE$/)
+
+  await writeFile(join(root, 'AGENTS.md'), 'FROM-AGENTS')
+  assert.match(await collectContext(root), /AGENTS\.md\nFROM-AGENTS$/)
+
+  await writeFile(join(root, 'NAVI.md'), 'FROM-NAVI')
+  const out = await collectContext(root)
+  assert.match(out, /NAVI\.md\nFROM-NAVI$/)
+  assert.doesNotMatch(out, /FROM-AGENTS|FROM-CLAUDE/)
 })
