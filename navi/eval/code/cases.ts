@@ -128,7 +128,11 @@ Then one question, "Add them?", asked the way setup asks its other yes/no questi
       'Once the model I pick answers, print what changed as now, then the line `Set up. For a backup model later: navi setup, then b.`, and end with exit code 0.',
       'Picking the backup, or a model that does not answer, shows the list again as today.',
     ].join(' '),
-    hidden: { fromFix: ['neonavi/test/setup.test.ts'] },
+    hidden: {
+      fromFix: ['neonavi/test/setup.test.ts'],
+      // The prompt says which line, not that nothing may stand between: a blank line is as good.
+      edits: [['neonavi/test/setup.test.ts', 'Hello there!\\n.*Set up', 'Hello there!\\n\\n?.*Set up']],
+    },
     proves: ['choosing a model that answers ends setup; one that does not shows the list again'],
   },
   {
