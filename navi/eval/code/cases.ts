@@ -143,6 +143,7 @@ Then one question, "Add them?", asked the way setup asks its other yes/no questi
 - \`navi sessions <n>\` goes to that one. Running in tmux: \`tmux switch-client -t <pane>\` on that server, or attach-session from outside tmux. Running outside tmux: say its terminal and pid, exit 1. Saved: print the command that continues it (\`cd <dir> && navi -r\`, or \`navi --session <name> -r\`). A number not listed is an error, exit 1.`,
     hidden: { checks: { 'sessions.test.ts': 'navi/test/eval-hidden.test.ts' } },
     proves: ['hidden: a running navi is listed and gone to', 'hidden: one that was killed is not listed', 'hidden: a saved one says how to continue it'],
+    notes: (text) => text.replace('`live.ts`, ', ''),
   },
   {
     id: 'navi-median',

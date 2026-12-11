@@ -8,7 +8,7 @@
 | navi, Sonnet | 3 of 10 | 40 s | 2 | 514k (122k) | 51k |
 | navi, Muse Ember | 4 of 10 | 306 s | 32 | 16391k (15133k) | 424k |
 
-| Task | Setup | | Time | Steps | Tools | Why it failed |
+| Task | Setup | | Time | Steps | Tools | Notes |
 |---|---|---|---|---|---|---|
 | neosh-vi-prompt | claude-code | ✓ | 54 s | 9 | 8 |  |
 | neosh-vi-prompt | navi-sonnet | ✗ | 6 s | 1 | 0 | changed nothing |
@@ -18,7 +18,7 @@
 | navi-shell-output | navi-muse | ✗ | 406 s | 32 | 60 | ran out of steps; not fixed: hidden: a failed command; hidden: both streams; hidden: long output; hidden: more than 1 MB; broke: run_shell output is cut at 8000 characters, says when there is none, an |
 | neosh-login-rc | claude-code | ✓ | 54 s | 10 | 10 |  |
 | neosh-login-rc | navi-sonnet | ✓ | 63 s | 12 | 15 |  |
-| neosh-login-rc | navi-muse | ✗ | 337 s | 32 | 43 | ran out of steps; broke: a_login_shell_named_dash_neosh_reads_the_profile_then_the_rc; an_interactive_login_neosh_reads_the_profile_then_the_rc; an_interactive_login_neosh_with_norc_reads_no_rc |
+| neosh-login-rc | navi-muse | ✗ | 337 s | 32 | 43 | ran out of steps; broke: a_login_shell_named_dash_neosh_reads_the_profile_then_the_rc; an_interactive_login_neosh_with_norc_reads_no_rc; an_interactive_login_neosh_reads_the_profile_then_the_rc |
 | neosh-italics | claude-code | ✓ | 311 s | 15 | 14 |  |
 | neosh-italics | navi-sonnet | ✗ | 52 s | 1 | 0 | changed nothing |
 | neosh-italics | navi-muse | ✗ | 1219 s | 64 | 101 | ran out of steps; does not build |

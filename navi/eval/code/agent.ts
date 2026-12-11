@@ -13,7 +13,8 @@ import { modelLabel } from '../../src/setup-core.ts'
 import { parseModelSpec, walkChain } from '../../src/spec.ts'
 
 const [spec, home] = process.argv.slice(2)
-const say = (event: unknown) => process.stdout.write(`${JSON.stringify(event)}\n`)
+let said = Promise.resolve()
+const say = (event: unknown) => void (said = new Promise((done) => process.stdout.write(`${JSON.stringify(event)}\n`, () => done())))
 process.env.NEOROUTER_QUIET = '1'
 
 // The user's keys and endpoints; nothing that would change what is measured.
@@ -23,6 +24,7 @@ const chain = parseModelSpec(spec, Object.keys((custom as object) ?? {}))
 const { chosen, failures } = await walkChain(chain)
 if (!chosen) {
   say({ type: 'no-model', why: failures.map((f) => f.why).join('; ') })
+  await said
   process.exit(1)
 }
 const harness = await createHarness({
@@ -41,4 +43,5 @@ for await (const event of harness.session().turn(await text(process.stdin))) {
   else if (event.type === 'error') say({ type: 'error', error: String((event.error as Error)?.message ?? event.error) })
   else say(event)
 }
+await said
 process.exit(0)

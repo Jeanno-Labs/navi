@@ -44,7 +44,27 @@ interface Repo {
   install: string[][]
   checks: { command: string[]; parse: (out: string, code: number) => Map<string, boolean> }[]
 }
-const each = (out: string, line: RegExp, passed: (m: RegExpMatchArray) => [string, boolean]) => new Map([...out.matchAll(line)].map(passed))
+/** By name; one name used twice passes when both do. */
+const named = (all: [string, boolean][]) => {
+  const tests = new Map<string, boolean>()
+  for (const [name, ok] of all) tests.set(name, ok && tests.get(name) !== false)
+  return tests
+}
+/** A test's result may come lines after its name, past what its children print; one that never comes is a failure. */
+function cargoTests(out: string): Map<string, boolean> {
+  const all: [string, boolean][] = []
+  let open = false
+  for (const line of out.split('\n')) {
+    const name = /^test (\S+) \.\.\. /.exec(line)
+    const result = /(ok|FAILED|ignored(?:, .*)?)$/.exec(line)?.[1]
+    if (name) all.push([name[1], false])
+    else if (!open) continue
+    if (result?.startsWith('ignored')) all.pop()
+    else if (result) all.at(-1)![1] = result === 'ok'
+    open = !result
+  }
+  return named(all)
+}
 const REPOS: Record<Case['repo'], Repo> = {
   navi: {
     dir: resolve(here, '../../..'),
@@ -54,7 +74,7 @@ const REPOS: Record<Case['repo'], Repo> = {
     checks: [
       {
         command: ['sh', '-c', 'npx tsx --test --test-reporter=tap test/*.test.ts'],
-        parse: (out) => each(out, /^(not )?ok \d+ - (.*?)(?: # .*)?$/gm, (m) => [m[2], !m[1]]),
+        parse: (out) => named([...out.matchAll(/^(not )?ok \d+ - (.*?)(?: # .*)?$/gm)].map((m) => [m[2], !m[1]])),
       },
       { command: ['npm', 'run', 'typecheck'], parse: (_, code) => new Map([['typecheck', code === 0]]) },
     ],
@@ -69,10 +89,7 @@ const REPOS: Record<Case['repo'], Repo> = {
       ['cargo', 'clean', '--quiet', '-p', 'neosh', '-p', 'brush-interactive'],
     ],
     checks: [
-      {
-        command: ['cargo', 'test', '--no-fail-fast'],
-        parse: (out) => each(out, /^test (\S+) \.\.\. (?:.*\n)??.*?(ok|FAILED)$/gm, (m) => [m[1], m[2] === 'ok']),
-      },
+      { command: ['cargo', 'test', '--no-fail-fast'], parse: cargoTests },
     ],
   },
 }
@@ -148,6 +165,8 @@ interface Result {
   tokens?: { in: number; out: number; cached?: number }
   answer?: string
   trouble?: string
+  /** The repo's own tests that are no longer there. */
+  gone?: string[]
 }
 
 const ENV = {
@@ -159,7 +178,8 @@ const ENV = {
 
 async function sandbox(work: string): Promise<string> {
   const q = (path: string) => JSON.stringify(path)
-  const hidden = ['Projects', '.ssh', '.config/gh', '.claude/projects', '.claude/plugins', '.memory', '.navi'].map((p) => `(subpath ${q(join(home, p))})`)
+  const claude = ['projects', 'plugins', 'file-history', 'history.jsonl', 'paste-cache', 'uploads', 'tasks', 'jobs'].map((p) => `.claude/${p}`)
+  const hidden = [...['Projects', '.ssh', '.config/gh', '.codex', '.memory', '.navi', ...claude].map((p) => join(home, p)), ...Object.values(REPOS).map((r) => r.dir)].map((p) => `(subpath ${q(p)})`)
   const file = join(work, 'sandbox.sb')
   // neosh's tests clear TMPDIR, so its recordings go to the user's own temp folder, beside those of the user's shells.
   const temp = await realpath((await exec('getconf', ['DARWIN_USER_TEMP_DIR'])).stdout.trim())
@@ -184,6 +204,10 @@ ${'' /* Chromium cannot start in a sandbox; navi's tests skip what needs it when
 /** Behind a link, as a Mac's own temp folder is: some tests tell a path from its real one. */
 const tempOf = (work: string) => join('/tmp/navi-eval', basename(work))
 
+/** Kills what is running, which is in a process group of its own and would outlive this. */
+let stop = () => {}
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, () => (stop(), process.exit(130)))
+
 /** Runs in the sandbox; the whole process group is killed at the limit. */
 async function inside(work: string, cwd: string, command: string[], o: { input?: string; log: string; minutes: number }) {
   const profile = await sandbox(work)
@@ -205,6 +229,7 @@ async function inside(work: string, cwd: string, command: string[], o: { input?:
       process.kill(-child.pid!, 'SIGKILL')
     } catch {}
   }
+  stop = kill
   const timer = setTimeout(() => ((late = true), kill()), o.minutes * 60_000)
   const code = await new Promise<number>((done) => {
     child.on('error', () => done(127))
@@ -271,7 +296,9 @@ async function workspace(name: string, from: string, c: Case, notes?: Setup['not
   if (notes)
     for (const path of c.cwd ? ['NAVI.md', `${c.cwd}/NAVI.md`] : REPOS[c.repo].notes) {
       const text = await readFile(join(c.cwd ? repo : REPOS[c.repo].dir, path), 'utf8')
-      await writeFile(join(repo, dirname(path), notes), c.notes?.(text) ?? text)
+      // An agent told of this eval would know it is in one.
+      const told = text.replace(/^- `npx tsx eval\/code\/run\.ts`.*\n(?:  .*\n)*/m, '')
+      await writeFile(join(repo, dirname(path), notes), c.notes?.(told) ?? told)
     }
   const git = (...a: string[]) => exec('git', ['-C', repo, '-c', 'user.name=eval', '-c', 'user.email=eval@localhost', ...a], { maxBuffer: 1e8 })
   await git('init', '-q')
@@ -289,14 +316,16 @@ async function hide(work: string, c: Case) {
   for (const [file, path] of Object.entries(c.hidden.checks ?? {})) await copyFile(join(here, 'checks', c.id, file), join(work, 'repo', path))
 }
 
+const UNFINISHED = 'the tests ending in time'
+
 /** Every test by name, and whether it passed. */
 async function tests(work: string, c: Case, log: string): Promise<Map<string, boolean>> {
-  const all = new Map<string, boolean>()
+  const all: [string, boolean][] = []
   for (const [i, check] of REPOS[c.repo].checks.entries()) {
-    const { out, code } = await inside(work, join(work, 'repo', cwdOf(c)), check.command, { log: `${log}-${i}.log`, minutes: 15 })
-    for (const [name, ok] of check.parse(out, code)) all.set(name, ok && all.get(name) !== false)
+    const { out, code, late } = await inside(work, join(work, 'repo', cwdOf(c)), check.command, { log: `${log}-${i}.log`, minutes: 15 })
+    all.push(...check.parse(out, code), ...(late ? [[UNFINISHED, false] as [string, boolean]] : []))
   }
-  return all
+  return named(all)
 }
 
 const failing = (t: Map<string, boolean>) => [...t].filter(([, ok]) => !ok).map(([name]) => name)
@@ -305,30 +334,35 @@ async function failures(work: string, c: Case, log: string, ignore: string[]): P
   const ran = await tests(work, c, log)
   const first = failing(ran).filter((n) => !ignore.includes(n))
   if (!first.length) return { failed: [], ran }
-  const again = failing(await tests(work, c, `${log}-again`))
-  return { failed: first.filter((n) => again.includes(n)), ran }
+  const again = await tests(work, c, `${log}-again`)
+  return { failed: first.filter((n) => (n === UNFINISHED ? again.has(n) : !again.get(n))), ran }
 }
 
-/** What fails in the sandbox before anyone touches it, kept with the template. */
-async function baseline(c: Case): Promise<string[]> {
+/** Its own tests before anyone touches it, and which fail in the sandbox even so; kept with the template. */
+interface Baseline {
+  names: string[]
+  failed: string[]
+}
+async function baseline(c: Case): Promise<Baseline> {
   const dir = await template(c.repo, startOf(c))
-  const file = `${dir}.baseline.json`
+  const file = `${dir}.tests.json`
   if (existsSync(file)) return JSON.parse(await readFile(file, 'utf8'))
   console.log(`running ${c.repo}'s own tests as they were…`)
   const work = await workspace(`baseline-${c.id}`, dir, c)
   const a = await tests(work, c, join(ROOT, `baseline-${c.id}`))
-  if (a.size < 10) throw new Error(`${c.id}: its own tests did not run; see ${join(ROOT, `baseline-${c.id}-0.log`)}`)
+  if (a.size < 10 || a.has(UNFINISHED)) throw new Error(`${c.id}: its own tests did not run; see ${join(ROOT, `baseline-${c.id}-0.log`)}`)
   // What is ignored here is ignored in every run, so it must be little and the same twice.
   const b = failing(await tests(work, c, join(ROOT, `baseline-${c.id}-again`)))
   const failed = failing(a).filter((n) => b.includes(n))
   if (failed.length > 5) throw new Error(`${c.id}: ${failed.length} of its own tests fail before any change: ${failed.join('; ')}`)
-  await writeFile(file, JSON.stringify(failed))
+  const found = { names: [...a.keys()], failed }
+  await writeFile(file, JSON.stringify(found))
   await clear(work)
-  return failed
+  return found
 }
 
 async function verify(c: Case): Promise<boolean> {
-  const known = await baseline(c)
+  const known = (await baseline(c)).failed
   console.log(`${c.id}: ${known.length} tests fail in the sandbox as it was${known.length ? `: ${known.join('; ')}` : ''}`)
   let good = true
   for (const [when, rev] of [['before', startOf(c)], ['after', c.fix]] as const) {
@@ -346,7 +380,7 @@ async function verify(c: Case): Promise<boolean> {
 }
 
 async function attempt(c: Case, s: Setup, run: number, out: string): Promise<Result> {
-  const known = await baseline(c)
+  const known = (await baseline(c)).failed
   const name = `${c.id}-${s.id}-${run}`
   const kept = join(out, name)
   await mkdir(kept, { recursive: true })
@@ -357,6 +391,7 @@ async function attempt(c: Case, s: Setup, run: number, out: string): Promise<Res
     await exec('git', ['-C', repo, 'add', '-A'])
     await exec('git', ['-C', repo, '-c', 'user.name=eval', '-c', 'user.email=eval@localhost', 'commit', '-q', '--amend', '--no-edit', '--no-verify'])
   }
+  const start = (await exec('git', ['-C', repo, 'rev-parse', 'HEAD'])).stdout.trim()
   // Said to both, or the one that runs all the tests loses minutes to them.
   const aside = known.length && !c.answer ? `\n\nThese tests fail on this machine before any change; leave them: ${known.join('; ')}.` : ''
   const there = await readdir('/tmp')
@@ -367,7 +402,7 @@ async function attempt(c: Case, s: Setup, run: number, out: string): Promise<Res
   if (did.late) seen.trouble = `stopped after ${MINUTES} minutes`
   await sweep(there, did.out, kept)
   await exec('git', ['-C', repo, 'add', '-A'])
-  const { stdout: diff } = await exec('git', ['-C', repo, 'diff', '--cached'], { maxBuffer: 1e8 })
+  const { stdout: diff } = await exec('git', ['-C', repo, 'diff', '--cached', '--binary', '--no-ext-diff', '--no-color', '--src-prefix=a/', '--dst-prefix=b/', start], { maxBuffer: 1e8 })
   await writeFile(join(kept, 'diff.patch'), diff)
   return await score(c, work, kept, diff, { case: c.id, setup: s.id, run, seconds, ...seen })
 }
@@ -389,14 +424,17 @@ async function score(c: Case, work: string, kept: string, diff: string, seen: Om
     return await keep({ ...seen, passed: right, why })
   }
   await hide(work, c)
-  const { failed, ran } = diff ? await failures(work, c, join(kept, 'check'), await baseline(c)) : { failed: [], ran: new Map<string, boolean>() }
+  const { names, failed: known } = await baseline(c)
+  const { failed, ran } = diff ? await failures(work, c, join(kept, 'check'), known) : { failed: [], ran: new Map<string, boolean>() }
   const missed = c.proves.filter((n) => failed.includes(n) || !ran.has(n))
   const broke = failed.filter((n) => !c.proves.includes(n))
   const wrong = [
     ...(!diff ? ['changed nothing'] : ran.size < 10 ? ['does not build'] : missed.length ? [`not fixed: ${missed.join('; ')}`] : []),
     ...(broke.length ? [`broke: ${broke.join('; ')}`] : []),
   ]
-  return await keep({ ...seen, passed: !wrong.length, why: wrong.length ? [seen.trouble, ...wrong].filter(Boolean).join('; ') : '' })
+  // Not a failure by itself: a test may be renamed, or no longer hold.
+  const gone = ran.size < 10 ? [] : names.filter((n) => !ran.has(n))
+  return await keep({ ...seen, ...(gone.length && { gone }), passed: !wrong.length, why: wrong.length ? [seen.trouble, ...wrong].filter(Boolean).join('; ') : '' })
 
   async function keep(result: Result) {
     await writeFile(join(kept, 'result.json'), JSON.stringify(result, null, 2))
@@ -407,7 +445,7 @@ async function score(c: Case, work: string, kept: string, diff: string, seen: Om
 
 /** An earlier run's change, checked again. */
 async function recheck(c: Case, s: Setup, kept: string): Promise<Result> {
-  const { passed: _, why: __, ...old } = JSON.parse(await readFile(join(kept, 'result.json'), 'utf8')) as Result
+  const { passed: _, why: __, gone: ___, ...old } = JSON.parse(await readFile(join(kept, 'result.json'), 'utf8')) as Result
   const work = await workspace(basename(kept), await template(c.repo, startOf(c)), c, s.notes)
   const repo = join(work, 'repo')
   await plant(repo, c)
@@ -434,12 +472,14 @@ if (has('verify')) {
   process.exit(good ? 0 : 1)
 }
 
-const earlier = arg('recheck') && resolve(arg('recheck')!)
+const earlier = has('recheck') ? resolve(arg('recheck') || '?') : undefined
+if (earlier && !(existsSync(earlier) && (await readdir(earlier)).some((d) => existsSync(join(earlier, d, 'result.json'))))) throw new Error('--recheck needs the folder of an earlier run')
+const runs = earlier ? Math.max(...(await readdir(earlier)).map((d) => Number(/-(\d+)$/.exec(d)?.[1] ?? 0))) : Number(arg('runs') ?? 1)
 if (!earlier) await exec('bun', ['build', '--compile', '--minify', '--external', 'chromium-bidi/*', join(here, 'agent.ts'), '--outfile', AGENT])
 const out = earlier || join(ROOT, 'results', new Date().toISOString().slice(0, 16).replaceAll(':', ''))
 const results: Result[] = []
 // One at a time: neosh's terminal tests fail on a busy machine, and times would mean little.
-for (let run = 1; run <= Number(arg('runs') ?? 1); run++)
+for (let run = 1; run <= runs; run++)
   for (const c of cases)
     for (const s of setups) {
       const kept = join(out, `${c.id}-${s.id}-${run}`)
@@ -456,9 +496,13 @@ if (earlier) {
 
 const k = (n?: number) => (n === undefined ? '?' : `${Math.round(n / 1000)}k`)
 const cell = (t: string) => t.replace(/\|/g, '\\|').replace(/\s+/g, ' ').slice(0, 200)
+// What was measured, not what checks it again.
+const before = earlier && (await readFile(join(out, 'RESULTS.md'), 'utf8').catch(() => ''))
+const measured =
+  /^\d{4}-\d\d-\d\d, navi at \w+/m.exec(before || '')?.[0] ?? `${new Date().toISOString().slice(0, 10)}, navi at ${(await exec('git', ['-C', here, 'rev-parse', '--short', 'HEAD'])).stdout.trim()}`
 const report = `# Code eval
 
-${new Date().toISOString().slice(0, 10)}, navi at ${(await exec('git', ['-C', here, 'rev-parse', '--short', 'HEAD'])).stdout.trim()}. Run with \`npx tsx eval/code/run.ts\`; what each setup is, and how a task is checked, is there.
+${measured}. Run with \`npx tsx eval/code/run.ts\`; what each setup is, and how a task is checked, is there.
 
 | Setup | Passed | Median time | Median steps | Tokens in (cached) | Tokens out |
 |---|---|---|---|---|---|
@@ -474,9 +518,9 @@ ${SETUPS.filter((s) => results.some((r) => r.setup === s.id))
   })
   .join('\n')}
 
-| Task | Setup | | Time | Steps | Tools | Why it failed |
+| Task | Setup | | Time | Steps | Tools | Notes |
 |---|---|---|---|---|---|---|
-${results.map((r) => `| ${r.case} | ${r.setup} | ${r.passed ? '✓' : '✗'} | ${r.seconds} s | ${r.steps ?? '?'} | ${r.tools ?? '?'} | ${cell(r.why)} |`).join('\n')}
+${results.map((r) => `| ${r.case} | ${r.setup} | ${r.passed ? '✓' : '✗'} | ${r.seconds} s | ${r.steps ?? '?'} | ${r.tools ?? '?'} | ${cell([r.why, r.gone && `tests gone: ${r.gone.join(', ')}`].filter(Boolean).join('; '))} |`).join('\n')}
 `
 await writeFile(join(out, 'RESULTS.md'), report)
 if (has('write')) await writeFile(join(here, 'RESULTS.md'), report)
