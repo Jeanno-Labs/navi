@@ -590,6 +590,7 @@ export async function createHarness(o: HarnessOptions): Promise<Harness> {
       const joined = (...said: string[]) => said.map((s) => s.trim()).filter(Boolean).join('\n\n')
       // HAR-18
       let asks = 0
+      let lost = false
       const findCall = async () => {
         let said = ''
         let at = callAt(done.text)
@@ -598,7 +599,7 @@ export async function createHarness(o: HarnessOptions): Promise<Harness> {
           await carryOn('(navi: your last tool call could not be read, so nothing ran. Make it again, in the form the tools are called in.)', maxSteps - steps)
         }
         if (at >= 0 && ended()) {
-          failed = true
+          failed = lost = true
           emit({ type: 'error', error: new Error('the model wrote a tool call that could not be read, so it was not run') })
         }
         done.text = joined(said, at >= 0 && failed ? done.text.slice(0, at) : done.text)
@@ -607,7 +608,7 @@ export async function createHarness(o: HarnessOptions): Promise<Harness> {
       // HAR-12: a turn that stopped on saying what it would do next is carried on, once.
       if (ended() && done.called && endsOnIntent(done.text)) {
         const said = done.text
-        await carryOn('(navi: you stopped after saying what you would do next. Go on and do it, then answer.)')
+        await carryOn('(navi: you stopped after saying what you would do next. Go on and do it, then answer.)', Math.max(1, maxSteps - steps))
         if (callAt(done.text) >= 0) await findCall()
         done.text = done.text.trim() ? `${said.trimEnd()}\n\n${done.text}` : said
       }
@@ -632,7 +633,7 @@ export async function createHarness(o: HarnessOptions): Promise<Harness> {
           declined,
           promptChars: prompt.length,
           attachments: attachments?.length ?? 0,
-          outcome: stopped ? 'stopped' : text.trim() ? 'answered' : failed ? 'error' : 'empty',
+          outcome: stopped ? 'stopped' : lost ? 'error' : text.trim() ? 'answered' : failed ? 'error' : 'empty',
           kind,
           ...(escalated && { escalated }),
           // LED-17: asked again outright, whatever the prompt reads as.

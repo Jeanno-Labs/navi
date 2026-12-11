@@ -1134,6 +1134,12 @@ test('it is asked at most twice, then the turn says the call was not run', async
   const again = (n: number) => [...text(`t${n}`, lost), finish('stop')] as any
   const never = await turn([again(1), again(2), again(3), again(4)])
   assert.deepEqual([never.calls, never.errors, never.done.text, never.done.empty], [3, 1, '', true])
+  // What was said before it stays, but the turn is no answer.
+  const home = await mkdtemp(join(tmpdir(), 'navi-h-'))
+  const said = (n: number) => [...text(`t${n}`, `Looking.\n${lost}`), finish('stop')] as any
+  const kept = await turn([said(1), said(2), said(3)], { home, front: 'cli', name: { model: 'small', local: true } })
+  assert.equal(kept.done.text, 'Looking.\n\nLooking.\n\nLooking.')
+  assert.equal((await ledgerOf(home))[0].outcome, 'error')
   // Nor past the turn's steps.
   assert.equal((await turn([again(1), again(2), again(3)], { maxSteps: 2 })).calls, 2)
 })
@@ -1148,6 +1154,14 @@ test('a call lost after the turn was carried on is asked for again too', async (
   ])
   assert.equal(r.calls, 4)
   assert.equal(r.done.text, "Now I'll read it again.\n\nIt says hello.")
+  // Carrying on, too, gets only the steps that are left.
+  const short = await turn([
+    [call('c1', 'read_file', { path: 'a.txt' }), finish('tool-calls')],
+    [...text('t1', "Now I'll read it again."), finish('stop')],
+    [call('c2', 'read_file', { path: 'a.txt' }), finish('tool-calls')],
+    [...text('t2', 'x'), finish('stop')],
+  ], { maxSteps: 3 })
+  assert.equal(short.calls, 3)
 })
 
 // HAR-18

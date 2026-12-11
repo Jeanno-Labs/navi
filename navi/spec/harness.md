@@ -45,8 +45,8 @@ jack-ins are others (`jackins/NAVI.md`).
 - HAR-12: A turn that used tools and whose answer ends by saying what the
   model will do next, without doing it ("Now I'll submit the
   application.") or trails off ("Sending application..."), is carried on once: the model is told it stopped after
-  saying what it would do, and to go on and do it. Its answer is then both
-  parts. A closing offer ("Let me know if…", "I'll be here"), a question,
+  saying what it would do, and to go on and do it, within the turn's steps.
+  Its answer is then both parts. A closing offer ("Let me know if…", "I'll be here"), a question,
   a turn without tools, and one stopped, cut or escalated are not carried
   on, nor is a turn twice.
 - HAR-14: A front end may give the chain as one model (`chainModel` from
@@ -71,7 +71,8 @@ jack-ins are others (`jackins/NAVI.md`).
   not the turn's answer: the model is told its call could not be read and to
   make it again, at most twice a turn and within the turn's steps. What it
   said before the call stays in the answer. If the last is no better, the
-  turn ends with an error saying the call was not run. A turn stopped, cut,
+  turn ends with an error saying the call was not run, and the ledger
+  records it as one (LED-1). A turn stopped, cut,
   failed or escalated is not asked again.
 
 ## Attachments

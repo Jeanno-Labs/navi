@@ -1,6 +1,6 @@
 # Code eval
 
-Claude Code and navi on Muse Ember: 2026-12-10, navi at 8450602. navi on Sonnet: 2026-12-11, at 3be4aa9, the code of this commit with neorouter's fix (Jeanno-Labs/neorouter#1). Run with `npx tsx eval/code/run.ts`; what each setup is, and how a task is checked, is there.
+Claude Code and navi on Muse Ember: 2026-12-10, navi at 8450602. navi on Sonnet: 2026-12-11, at 3be4aa9 with neorouter's fix (Jeanno-Labs/neorouter#1). Run with `npx tsx eval/code/run.ts`; what each setup is, and how a task is checked, is there.
 
 | Setup | Passed | Median time | Median steps | Tokens in (cached) | Tokens out |
 |---|---|---|---|---|---|
