@@ -5,7 +5,7 @@
 | Setup | Passed | Median time | Median steps | Tokens in (cached) | Tokens out |
 |---|---|---|---|---|---|
 | Claude Code, Sonnet | 10 of 10 | 63 s | 10 | 3185k (2936k) | 56k |
-| navi, Sonnet | 3 of 10 | 40 s | 2 | 514k (122k) | 51k |
+| navi, Sonnet | 4 of 10 | 40 s | 2 | 514k (122k) | 51k |
 | navi, Muse Ember | 4 of 10 | 306 s | 32 | 16391k (15133k) | 424k |
 
 | Task | Setup | | Time | Steps | Tools | Notes |
@@ -29,7 +29,7 @@
 | neosh-plugins-once | navi-sonnet | ✓ | 80 s | 9 | 17 |  |
 | neosh-plugins-once | navi-muse | ✓ | 644 s | 64 | 101 |  |
 | navi-setup-ends | claude-code | ✓ | 30 s | 9 | 8 |  |
-| navi-setup-ends | navi-sonnet | ✗ | 78 s | 9 | 8 | not fixed: choosing a model that answers ends setup; one that does not shows the list again |
+| navi-setup-ends | navi-sonnet | ✓ | 78 s | 9 | 8 |  |
 | navi-setup-ends | navi-muse | ✓ | 314 s | 32 | 42 |  |
 | navi-sessions | claude-code | ✓ | 398 s | 18 | 20 |  |
 | navi-sessions | navi-sonnet | ✗ | 5 s | 1 | 0 | changed nothing |
