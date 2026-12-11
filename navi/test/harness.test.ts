@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { simulateReadableStream, type ModelMessage } from 'ai'
-import { createHarness, endsOnIntent, type HarnessConfig, type HarnessEvent, type HarnessOptions, type Model } from '../src/harness.ts'
+import { callAt, createHarness, endsOnIntent, type HarnessConfig, type HarnessEvent, type HarnessOptions, type Model } from '../src/harness.ts'
 import type { Tab } from '../src/browser.ts'
 import { today } from '../src/args.ts'
 import { undo } from '../src/undo.ts'
@@ -1094,3 +1094,64 @@ test('a turn that stops on saying what it will do next is carried on once', asyn
   }
 })
 
+// HAR-18
+test('a tool call left in an answer is told from one quoted as code', () => {
+  for (const said of ['<invoke name="grep">\n<parameter name="pattern">x</parameter>', 'Looking.\n<tool_call>{"name": "grep"', 'See `a`.\n<function_calls>\n'])
+    assert.equal(callAt(said), said.indexOf('<'), said)
+  for (const said of [
+    'Write `<invoke name="grep">` to call it.',
+    'Codex writes ``<tool_call>`` instead.',
+    '```xml\n<tool_call>{}</tool_call>\n```',
+    '~~~\n<tool_call>{}</tool_call>\n~~~',
+    '````md\n```xml\n<tool_call>{}</tool_call>\n```\n````',
+    'Like this:\n\n    <tool_call>{}</tool_call>',
+    'It invokes grep.',
+    '',
+  ])
+    assert.equal(callAt(said), -1, said)
+})
+
+const lost = '<invoke name="read_file">\n<parameter name="path">a.txt</parameter>'
+const turn = async (steps: Parameters<typeof fake>[0], options: Partial<HarnessOptions> = {}) => {
+  const model = fake(steps)
+  const events = await collect((await harness(model, { config: { web_search: false }, ...options })).session().turn('read a.txt'))
+  return { calls: model.doStreamCalls.length, errors: events.filter((e) => e.type === 'error').length, done: events.find((e) => e.type === 'done') as any }
+}
+
+// HAR-18
+test('an answer holding a call nothing ran is asked for again, what was said before it kept', async () => {
+  const r = await turn([
+    [...text('t1', `It needs a look.\n${lost}`), finish('stop')],
+    [call('c1', 'read_file', { path: 'a.txt' }), finish('tool-calls')],
+    [...text('t2', 'It says hello.'), finish('stop')],
+  ])
+  assert.equal(r.done.text, 'It needs a look.\n\nIt says hello.')
+  assert.ok(r.done.history.some((m: ModelMessage) => m.role === 'user' && String(m.content).startsWith('(navi: your last tool call could not be read')))
+})
+
+// HAR-18
+test('it is asked at most twice, then the turn says the call was not run', async () => {
+  const again = (n: number) => [...text(`t${n}`, lost), finish('stop')] as any
+  const never = await turn([again(1), again(2), again(3), again(4)])
+  assert.deepEqual([never.calls, never.errors, never.done.text, never.done.empty], [3, 1, '', true])
+  // Nor past the turn's steps.
+  assert.equal((await turn([again(1), again(2), again(3)], { maxSteps: 2 })).calls, 2)
+})
+
+// HAR-18, HAR-12
+test('a call lost after the turn was carried on is asked for again too', async () => {
+  const r = await turn([
+    [call('c1', 'read_file', { path: 'a.txt' }), finish('tool-calls')],
+    [...text('t1', "Now I'll read it again."), finish('stop')],
+    [...text('t2', lost), finish('stop')],
+    [...text('t3', 'It says hello.'), finish('stop')],
+  ])
+  assert.equal(r.calls, 4)
+  assert.equal(r.done.text, "Now I'll read it again.\n\nIt says hello.")
+})
+
+// HAR-18
+test('a model call that failed is not asked again', async () => {
+  const r = await turn([[...text('t1', lost), { type: 'error', error: new Error('gone') }, finish('stop')] as any, [...text('t2', 'x'), finish('stop')]])
+  assert.equal(r.calls, 1)
+})

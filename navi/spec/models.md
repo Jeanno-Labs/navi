@@ -60,9 +60,9 @@ Which model answers comes from `model` in `~/.navi/config.json`, overridden by
   `--sandbox read-only`, approval `never`, web search off, its tool features
   disabled and `--ignore-user-config`; each in an empty directory of its
   own. navi's system prompt replaces the command's, with navi's tools
-  described in it; the model calls one by ending its reply with
-  `<tool_call>{"name": …, "arguments": …}</tool_call>` blocks, which become
-  tool calls that navi runs and approves as any other. Earlier turns, their
+  described in it; the model calls one by ending its reply with calls
+  written as text (MOD-65), which become tool calls that navi runs and
+  approves as any other. Earlier turns, their
   calls and results go as one transcript, in tags. Streamed, text goes on
   as it comes and a call's block never shows. Pictures go too: in the
   message to Claude Code, as files to Codex.
@@ -81,6 +81,14 @@ Which model answers comes from `model` in `~/.navi/config.json`, overridden by
   model the command does not serve is `gone`; others as their status says.
   Which one answered is announced as any backend is:
   `neorouter: claude · default (your Claude Code login)`.
+- MOD-65: Claude is asked to write a call in its own form,
+  `<function_calls><invoke name="…"><parameter name="…">…</parameter></invoke></function_calls>`,
+  Codex as `<tool_call>{"name": …, "arguments": …}</tool_call>`; both forms
+  are read from either. A value is what the tool's schema says it is, and may
+  hold calls itself, which are not run. A call Claude writes twice in one
+  reply is one call, and what is written after the calls is dropped, as their
+  results were not yet known. One quoted as code, cut short or naming no tool
+  given stays text (HAR-18).
 
 ## Resolution
 

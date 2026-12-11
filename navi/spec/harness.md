@@ -66,6 +66,13 @@ jack-ins are others (`jackins/NAVI.md`).
 - HAR-17: A step that thinks streams one `thinking` event when it starts to
   think, before its text or tool calls; it carries nothing of what the
   model thought (MOD-51, MOD-52).
+- HAR-18: An answer holding a tool call written as text (`<invoke name=`,
+  `<function_calls>` or `<tool_call>`, outside code), which nothing ran, is
+  not the turn's answer: the model is told its call could not be read and to
+  make it again, at most twice a turn and within the turn's steps. What it
+  said before the call stays in the answer. If the last is no better, the
+  turn ends with an error saying the call was not run. A turn stopped, cut,
+  failed or escalated is not asked again.
 
 ## Attachments
 
