@@ -433,7 +433,7 @@ export async function createHarness(o: HarnessOptions): Promise<Harness> {
         return to && to.name !== named.model ? to : null
       }
 
-      const attempt = async (m: Model, messages: ModelMessage[], struggle: boolean) => {
+      const attempt = async (m: Model, messages: ModelMessage[], struggle: boolean, limit = maxSteps) => {
         const own = new AbortController()
         const onStop = () => own.abort()
         if (signal.aborted) own.abort()
@@ -461,7 +461,7 @@ export async function createHarness(o: HarnessOptions): Promise<Harness> {
               system: `${system}${remembering ? memorySection(await readMemory(home), project ? { root: project, facts: await readMemory(home, project) } : undefined) : ''}\n${today()}`,
               tools,
               messages,
-              stopWhen: stepCountIs(maxSteps),
+              stopWhen: stepCountIs(limit),
               abortSignal: own.signal,
               // The default logs to the console; errors are events here (HAR-5).
               onError: () => {},
@@ -578,14 +578,39 @@ export async function createHarness(o: HarnessOptions): Promise<Harness> {
         tokens = done.tokens
         whole = [...whole, note, ...done.messages]
       }
-      // HAR-12: a turn that stopped on saying what it would do next is carried on, once.
-      if (!escalated && !done.stopped && !done.trouble && !done.cut && done.called && endsOnIntent(done.text)) {
-        const note: ModelMessage = { role: 'user', content: '(navi: you stopped after saying what you would do next. Go on and do it, then answer.)' }
+      const ended = () => !escalated && !failed && !done.stopped && !done.trouble && !done.cut
+      const carryOn = async (content: string, limit?: number) => {
+        const note: ModelMessage = { role: 'user', content }
         emit({ type: 'text', text: '\n\n' })
-        const more = await attempt(model, [...whole, note], false)
+        const more = await attempt(model, [...whole, note], false, limit)
         tokens = more.tokens ? addTokens(tokens, { inputTokens: more.tokens.in, outputTokens: more.tokens.out, cachedInputTokens: more.tokens.cached }) : tokens
         whole = [...whole, note, ...more.messages]
-        done = { ...more, called: true, text: more.text.trim() ? `${done.text.trimEnd()}\n\n${more.text}` : done.text }
+        done = { ...more, called: done.called || more.called }
+      }
+      const joined = (...said: string[]) => said.map((s) => s.trim()).filter(Boolean).join('\n\n')
+      // HAR-18
+      let asks = 0
+      let lost = false
+      const findCall = async () => {
+        let said = ''
+        let at = callAt(done.text)
+        for (; at >= 0 && ended() && asks < 2 && steps < maxSteps; asks++, at = callAt(done.text)) {
+          said = joined(said, done.text.slice(0, at))
+          await carryOn('(navi: your last tool call could not be read, so nothing ran. Make it again, in the form the tools are called in.)', maxSteps - steps)
+        }
+        if (at >= 0 && ended()) {
+          failed = lost = true
+          emit({ type: 'error', error: new Error('the model wrote a tool call that could not be read, so it was not run') })
+        }
+        done.text = joined(said, at >= 0 && failed ? done.text.slice(0, at) : done.text)
+      }
+      if (callAt(done.text) >= 0) await findCall()
+      // HAR-12: a turn that stopped on saying what it would do next is carried on, once.
+      if (ended() && done.called && endsOnIntent(done.text)) {
+        const said = done.text
+        await carryOn('(navi: you stopped after saying what you would do next. Go on and do it, then answer.)', Math.max(1, maxSteps - steps))
+        if (callAt(done.text) >= 0) await findCall()
+        done.text = done.text.trim() ? `${said.trimEnd()}\n\n${done.text}` : said
       }
       history = whole
       // HAR-14: the ledger counts the turn for the link that answered it.
@@ -608,7 +633,7 @@ export async function createHarness(o: HarnessOptions): Promise<Harness> {
           declined,
           promptChars: prompt.length,
           attachments: attachments?.length ?? 0,
-          outcome: stopped ? 'stopped' : text.trim() ? 'answered' : failed ? 'error' : 'empty',
+          outcome: stopped ? 'stopped' : lost ? 'error' : text.trim() ? 'answered' : failed ? 'error' : 'empty',
           kind,
           ...(escalated && { escalated }),
           // LED-17: asked again outright, whatever the prompt reads as.
@@ -656,6 +681,16 @@ export function endsOnIntent(text: string): boolean {
   const last = t.split(/\n+/).at(-1)!.split(/(?<=[.!:])\s+/).filter(Boolean).at(-1) ?? ''
   const m = /\b(?:let me|let's|i'll|i will|i'm going to|i am going to|next,? i)\s+(?:now\s+|then\s+|go ahead and\s+)?(\w+)/i.exec(last)
   return !!m && !/^(know|be|keep|wait|stop|leave|need|have)$/i.test(m[1]) && !/\b(if|whenever|when|once) you\b/i.test(last)
+}
+
+/** Where a tool call written as text starts (HAR-18), or -1; quoted as code, it is only talked about. */
+export function callAt(text: string): number {
+  const blank = (s: string) => ' '.repeat(s.length)
+  return text
+    .replace(/^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^ {0,3}\1[`~]*[ \t]*$|(?![\s\S]))/gm, blank)
+    .replace(/(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g, blank)
+    .replace(/^(?: {4}|\t).*$/gm, blank)
+    .search(/<(tool_call>|function_calls>|invoke name=)/)
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
