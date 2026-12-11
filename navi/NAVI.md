@@ -24,6 +24,9 @@ These call your model, so they are run by hand, not in CI:
 - `npm run eval:judge`: how well a model judges shell commands (TL-46).
 - `npx tsx eval/browser/run.mts --port <port>`: seventeen browser tasks
   against a running `navi serve`; scores are in `eval/browser/RESULTS.md`.
+- `npx tsx eval/code/run.ts`: ten changes once made to navi and neosh, given
+  to navi and to Claude Code and checked with hidden tests; about two hours,
+  macOS only, neosh beside this repo. Scores are in `eval/code/RESULTS.md`.
 
 `npm run build:bin` builds the single-file navi with Bun (BIN-1). CI runs
 `test/cli.test.ts` against it, so code must work under both Node and Bun.

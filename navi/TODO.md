@@ -249,6 +249,11 @@ its NSH items below are kept as the record, and its spec is there now.
 - [x] Downloads in the browser: kept in the working directory, never over a
       file, only while navi acts (the user's own go where they always do).
       The eval is 14/14. (BRW-20)
+- [x] A code eval: ten real changes to navi and neosh, beside Claude Code on
+      the same tasks (`eval/code`). Claude Code passes 10, navi 4 on Sonnet
+      and 4 on Muse Ember.
+- [ ] navi on `claude:sonnet` ends a turn when Sonnet writes a tool call in a
+      form neorouter does not read: all 6 of its failures in the code eval.
 - [ ] Harder eval tasks, or a WebArena-Lite subset for numbers comparable with
       other agents (needs Docker).
 - [x] Find a job by words in its prompt or answer: a box on the phone list,
