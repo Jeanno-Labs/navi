@@ -252,8 +252,10 @@ its NSH items below are kept as the record, and its spec is there now.
 - [x] A code eval: ten real changes to navi and neosh, beside Claude Code on
       the same tasks (`eval/code`). Claude Code passes 10, navi 4 on Sonnet
       and 4 on Muse Ember.
-- [ ] navi on `claude:sonnet` ends a turn when Sonnet writes a tool call in a
-      form neorouter does not read: all 6 of its failures in the code eval.
+- [x] navi on `claude:sonnet` ended a turn when Sonnet wrote a tool call in a
+      form neorouter did not read: all 6 of its failures in the code eval.
+      Claude is asked for its own form, and a call left unread is asked for
+      again. 10 of 10 now. (MOD-65, HAR-18)
 - [ ] Harder eval tasks, or a WebArena-Lite subset for numbers comparable with
       other agents (needs Docker).
 - [x] Find a job by words in its prompt or answer: a box on the phone list,
