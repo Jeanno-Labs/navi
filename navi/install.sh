@@ -10,7 +10,7 @@
 # binary released for this computer, it installs from source, which needs
 # Node 22+ (and git when run through curl).
 #
-# Run it again to update. To remove navi:
+# Run it again, or `navi update`, to update. To remove navi:
 #
 #   curl -fsSL https://raw.githubusercontent.com/Jeanno-Labs/navi/main/navi/install.sh | sh -s -- --uninstall
 #   ./install.sh --uninstall
@@ -92,25 +92,45 @@ finish() {
 sha() { { shasum -a 256 "$1" 2>/dev/null || sha256sum "$1"; } | cut -d' ' -f1; }
 
 # BIN-5: the address of the newest released binary for this computer, or
-# nothing. Releases come newest first; navi's are tagged navi-v*.
+# nothing. navi's releases are tagged navi-v<major>.<minor>.<patch>; the
+# highest version, not the latest made, is the newest.
 binary_url() {
   case $(uname -s) in Darwin) os=darwin ;; Linux) os=linux ;; *) return 0 ;; esac
   case $(uname -m) in arm64 | aarch64) arch=arm64 ;; x86_64 | amd64) arch=x64 ;; *) return 0 ;; esac
   command -v curl >/dev/null 2>&1 || return 0
   curl -fsSL "$releases" 2>/dev/null |
-    grep -o "\"browser_download_url\": *\"[^\"]*/download/navi-v[^/\"]*/navi-$os-$arch\"" |
-    head -n 1 | sed 's/.*"\([^"]*\)"$/\1/' || true
+    grep -o "\"browser_download_url\": *\"[^\"]*/download/navi-v[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*/navi-$os-$arch\"" |
+    sed 's/.*"\([^"]*\)"$/\1/; s|.*/download/navi-v\([^/]*\)/.*|\1 &|' |
+    sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1 | cut -d' ' -f2 || true
 }
 
 here=$(cd "$(dirname "$0")" 2>/dev/null && pwd) || here=
 checkout=
 if [ -n "$here" ] && [ -f "$here/src/cli.ts" ] && [ -f "$here/../package.json" ]; then checkout=1; fi
 url=
-if [ -z "$checkout" ] && [ "${NAVI_FROM_SOURCE:-}" != 1 ]; then url=$(binary_url); fi
+if [ -z "$checkout" ] && [ "${NAVI_FROM_SOURCE:-}" != 1 ]; then
+  url=$(binary_url)
+  # BIN-9: a single-file navi is not swapped for a source one because GitHub did not answer.
+  if [ -z "$url" ] && [ -f "$bin_home/navi" ] && ours && grep -qF "$bin_home/navi" "$target"; then
+    fail "could not find navi's newest release (GitHub may be busy, or limiting this address); navi was left as it is. Try again later, or set NAVI_FROM_SOURCE=1 to install from source."
+  fi
+fi
 
 if [ -n "$url" ]; then
   if [ -e "$bin_home" ] && [ ! -f "$binary_marker" ]; then
     fail "$bin_home already exists and was not made by this script. Remove it, or set NAVI_BINARY_DIR."
+  fi
+  # BIN-9: the marker holds the version installed; empty before versions were recorded.
+  version=${url%/*}
+  version=${version##*/navi-v}
+  old= had=
+  if [ -f "$bin_home/navi" ] && ours && grep -qF "$bin_home/navi" "$target"; then
+    had=1
+    old=$(cat "$binary_marker")
+    if [ "$old" = "$version" ]; then
+      say "navi $version is the newest."
+      exit 0
+    fi
   fi
   say "Downloading ${url##*/} from ${url%/*}…"
   mkdir -p "$bin_home"
@@ -124,6 +144,7 @@ if [ -n "$url" ]; then
   fi
   chmod +x "$bin_home/navi.new"
   mv "$bin_home/navi.new" "$bin_home/navi"
+  printf '%s\n' "$version" >"$binary_marker"
   mkdir -p "$bin_dir"
   cat >"$target" <<EOF
 #!/bin/sh
@@ -136,6 +157,14 @@ EOF
   if [ -f "$clone_marker" ]; then
     rm -rf "$src_dir"
     say "Removed the source install in $src_dir"
+  fi
+  if [ -n "$old" ]; then
+    say "Updated navi $old → $version."
+    exit 0
+  fi
+  if [ -f "$bin_home/navi" ] && [ -n "$had" ]; then
+    say "Updated navi to $version."
+    exit 0
   fi
   finish
   exit 0
