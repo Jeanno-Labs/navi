@@ -23,6 +23,9 @@ first unless judged safe), searches the web, reads pages and drives a browser of
 - `--max-steps N`: model responses per turn (default 32).
 - `--model SPEC`: another model chain for this run (see Models).
 - `navi -h`, `navi --help` or `navi help` prints usage and what each form does.
+- `navi --version` says which navi this is. `navi update` installs the newest release, which
+  comes out with every change to navi; it says `navi <version> is the newest.` when there is
+  nothing to do.
 - Asked from neosh, an answer that ends with one command in a `sh` block puts it at your
   next prompt. Only a command that runs as it stands goes there: never a placeholder
   (`<file>`, `your-command-here`) or what a command printed, and its first word must be a
