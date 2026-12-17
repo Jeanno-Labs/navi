@@ -89,3 +89,5 @@ there reaches navi once `package-lock.json` names its new commit.
   to CLI-44, SES-18), and an installed neosh may be older than this navi.
 - `install.sh` and `../neonavi/install.sh` are fetched by released installers:
   keep their paths.
+- Every merge to `main` that changes the binary releases it, the last number
+  one higher (BIN-7). A new major or minor is `version` in `package.json`.

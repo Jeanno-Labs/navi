@@ -7,6 +7,8 @@ import { built, PLAYWRIGHT } from './built.ts'
 built.manual = manual
 built.single = true
 built.browsers = browsers
+declare const NAVI_BUILD_VERSION: string
+built.version = NAVI_BUILD_VERSION || undefined
 if (process.argv[2] === PLAYWRIGHT) {
   // BIN-3: Playwright's own command line, as its cli.js runs it.
   // Named literally, so they are built in.

@@ -50,6 +50,27 @@ test('--help prints the usage and what each form does, and exits 0', async () =>
   assert.match(bad.stderr, /not a step count: lots\nusage: navi /)
 })
 
+// BIN-8
+test('--version says which navi this is', async () => {
+  const r = await navi(['--version'])
+  assert.equal(r.code, 0, r.stderr)
+  // The binary's, when CI builds one with NAVI_VERSION; else from source.
+  assert.match(r.stdout, process.env.NAVI_BIN ? /^navi \d+\.\d+\.\d+( \(a build of no release\))?\n$/ : /^navi \d+\.\d+\.\d+ \(from source in \/.+\)\n$/)
+})
+
+// BIN-10
+test('navi update runs the installer it downloads, and says when it cannot', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'navi-update-test-'))
+  const script = join(dir, 'install.sh')
+  await writeFile(script, 'echo "installer ran from $(basename "$(dirname "$0")" | cut -c1-12)"\nexit 3\n')
+  const ran = await navi(['update'], { env: { NAVI_INSTALLER: `file://${script}` } })
+  assert.deepEqual([ran.code, ran.stdout], [3, 'installer ran from navi-update-\n'])
+  const none = await navi(['update'], { env: { NAVI_INSTALLER: `file://${dir}/none.sh` } })
+  assert.equal(none.code, 1)
+  assert.equal(none.stderr, `navi update: could not download file://${dir}/none.sh; nothing was installed\n`)
+  assert.equal((await navi(['update', 'now'])).code, 1)
+})
+
 // CLI-1
 test('bare words are reported, not taken as a prompt', async () => {
   const r = await navi(['what', 'is', 'this'])

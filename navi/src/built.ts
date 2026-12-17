@@ -9,6 +9,8 @@ export const built: {
   single?: boolean
   /** Playwright's `browsers.json`, which the browsers navi uses are kept by (BIN-6). */
   browsers?: unknown
+  /** The release's version (BIN-8); none in a build of no release. */
+  version?: string
 } = {}
 
 /** The first argument that makes the single-file navi run Playwright's own command line (BIN-3). */

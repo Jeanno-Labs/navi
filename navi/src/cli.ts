@@ -1,8 +1,10 @@
 #!/usr/bin/env bun
 import { auto } from 'neorouter'
-import { homedir } from 'node:os'
-import { basename, resolve } from 'node:path'
-import { readFile, realpath, stat, writeFile } from 'node:fs/promises'
+import { homedir, tmpdir } from 'node:os'
+import { basename, join, resolve } from 'node:path'
+import { mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
+import pkg from '../package.json' with { type: 'json' }
+import { built } from './built.ts'
 import { existsSync, readFileSync } from 'node:fs'
 import { commandFrom, promptFrom, shellManualFrom, startsFresh } from './args.ts'
 import { modelFor, parseModelSpec, walkChain, type Chosen, type Failure } from './spec.ts'
@@ -178,6 +180,7 @@ const USAGE = [
   '       navi memory [add [--project] "<fact>" | forget <n | words>]',
   '       navi undo [--list] [-C <directory>]',
   '       navi redo [-C <directory>]',
+  '       navi update | --version',
 ].join('\n')
 
 /** What each form does, for --help (CLI-24). */
@@ -211,6 +214,7 @@ const ABOUT = [
   'navi memory          what navi remembers about you and this project; add a fact, or forget one',
   "navi undo            put back the files navi's last turn here changed; --list shows what can be",
   'navi redo            bring back what the last undo here put back, unless changed since',
+  'navi update          install the newest release of navi; --version says which this is',
 ].join('\n')
 
 /** Each link that did not answer, and why (MOD-21), by its slot (MOD-44). */
@@ -1027,12 +1031,52 @@ async function sessions(argv: string[]) {
   return 1
 }
 
+const INSTALLER = 'https://raw.githubusercontent.com/Jeanno-Labs/navi/main/navi/install.sh'
+
+/** BIN-10: the installer, run as piped from curl, updates navi to the newest release. */
+async function update(argv: string[]) {
+  if (argv.length) {
+    console.error(`unexpected: ${argv.join(' ')}`)
+    console.error('usage: navi update')
+    return 1
+  }
+  const url = process.env.NAVI_INSTALLER || INSTALLER
+  const dir = await mkdtemp(join(tmpdir(), 'navi-update-'))
+  const run = (command: string, args: string[], quiet: boolean) =>
+    new Promise<number>((done) => {
+      const child = spawn(command, args, { stdio: quiet ? ['ignore', 'ignore', 'ignore'] : 'inherit' })
+      child.on('error', () => done(127))
+      child.on('close', (code) => done(code ?? 1))
+    })
+  // ^C reaches the installer too; navi waits for it, then cleans up.
+  const wait = () => {}
+  process.on('SIGINT', wait)
+  try {
+    const script = join(dir, 'install.sh')
+    if ((await run('curl', ['-fsSL', url, '-o', script], true)) !== 0) {
+      console.error(`navi update: could not download ${url}; nothing was installed`)
+      return 1
+    }
+    return await run('sh', [script], false)
+  } finally {
+    process.off('SIGINT', wait)
+    await rm(dir, { recursive: true, force: true })
+  }
+}
+
 async function main() {
   let argv = process.argv.slice(2)
   if (argv.length === 1 && ['-h', '--help', 'help'].includes(argv[0])) {
     console.log(`${USAGE}\n\n${ABOUT}`)
     return 0
   }
+  // BIN-8
+  if (argv.length === 1 && argv[0] === '--version') {
+    const from = built.single ? (built.version ? '' : ' (a build of no release)') : ` (from source in ${resolve(import.meta.dirname, '../..')})`
+    console.log(`navi ${built.version ?? pkg.version}${from}`)
+    return 0
+  }
+  if (argv[0] === 'update') return update(argv.slice(1))
   if (argv[0] === 'setup') return setup(argv.slice(1))
   if (argv[0] === 'sessions') return sessions(argv.slice(1))
   if (argv[0] === 'serve') return serve(argv.slice(1))

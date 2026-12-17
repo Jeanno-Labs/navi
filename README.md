@@ -42,7 +42,7 @@ curl -fsSL https://raw.githubusercontent.com/Jeanno-Labs/navi/main/navi/install.
 It downloads the single-file navi for your Mac or Linux machine (arm64 or x64) and checks its
 SHA-256. With no release for your machine, or with `NAVI_FROM_SOURCE=1`, it clones the source instead,
 which needs Node 22+ and git. From a checkout, `./navi/install.sh` runs the code you have. Either way you get a
-`navi` command in `~/.local/bin`; run the installer again to update, or pass `--uninstall` to remove it
+`navi` command in `~/.local/bin`; `navi update` installs the newest release, or pass `--uninstall` to remove it
 (`… | sh -s -- --uninstall`).
 
 The installer ends by checking for a model. If it finds none, run `navi setup`. It shows the

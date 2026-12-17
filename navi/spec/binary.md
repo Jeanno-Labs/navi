@@ -31,3 +31,25 @@ navi as one executable, so it runs, and installs, without Node.
   (`.links/navi` in Playwright's browsers folder, naming
   `~/.navi/playwright`, which holds the `browsers.json` it was built with),
   so another project's Playwright keeps navi's Chromium.
+- BIN-7: Every merge to `main` that changes what the binary is built from
+  (`navi/src`, `navi/MANUAL.md`, `navi/package.json`, `package-lock.json`,
+  `navi/scripts/build-bin.sh`) releases it as BIN-4 does, tagged with the
+  next version: the newest `navi-v*` tag with its last number one higher,
+  or `package.json`'s version when that is higher (a new major or minor is
+  set there). Releases run one at a time. A `navi-v*` tag pushed by hand
+  still releases that version.
+- BIN-8: `navi --version` prints `navi <version>`: the release's, built
+  into the binary; from source, `package.json`'s, followed by `(from source
+  in <checkout>)`.
+- BIN-9: `install.sh` records the release it installed. Run again when that
+  is already the newest, it downloads nothing and says `navi <version> is
+  the newest.`; an install that replaces an older binary says `Updated navi
+  <old> → <new>.` (`Updated navi to <new>.` for one installed before
+  versions were recorded) and nothing of setup or how to try it. The
+  newest is the highest `navi-v<major>.<minor>.<patch>`, not the latest
+  made. When the releases cannot be read, a single-file navi is left as it
+  is, with an error, not replaced by one from source.
+- BIN-10: `navi update` downloads `install.sh` (`NAVI_INSTALLER` for
+  another place) and runs it, so navi updates itself to the newest release
+  as BIN-9 says, and exits with the installer's status. One that cannot be
+  downloaded installs nothing and says so.

@@ -1,18 +1,55 @@
-# On a navi-v* tag, tests navi, builds the single-file navi for macOS and
-# Linux (arm64 and x64) and publishes them with their SHA-256s, which
-# navi/install.sh downloads (BIN-4, BIN-5).
+# On a merge to main that changes navi's binary, or a navi-v* tag, tests
+# navi, builds the single-file navi for macOS and Linux (arm64 and x64) and
+# publishes them with their SHA-256s, which navi/install.sh downloads
+# (BIN-4, BIN-5, BIN-7).
 name: navi release
 
 on:
   push:
     tags: ['navi-v*']
+    branches: [main]
+    # Not looked at for tags.
+    paths:
+      - navi/src/**
+      - navi/MANUAL.md
+      - navi/package.json
+      - package-lock.json
+      - navi/scripts/build-bin.sh
 
 permissions:
   contents: write
 
+# One at a time, so each takes the version after the last; a tag pushed by
+# hand has its own group, so a merge waiting behind it cannot cancel it.
+concurrency:
+  group: navi-release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: v
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            v=${GITHUB_REF_NAME#navi-v}
+          else
+            base=$(node -p "require('./navi/package.json').version")
+            v=$(git tag -l 'navi-v*' | sh navi/scripts/next-version.sh "$base")
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "navi $v"
+
   build:
+    needs: version
     runs-on: macos-latest
+    env:
+      NAVI_VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@v5
 
@@ -41,7 +78,9 @@ jobs:
       # BIN-2: the binary for this runner passes the command-line tests.
       - name: Test the single-file navi
         working-directory: navi
-        run: NAVI_BIN="$PWD/dist/navi-darwin-arm64" npx tsx --test test/cli.test.ts
+        run: |
+          test "$(dist/navi-darwin-arm64 --version)" = "navi $NAVI_VERSION"
+          NAVI_BIN="$PWD/dist/navi-darwin-arm64" npx tsx --test test/cli.test.ts
 
       - uses: actions/upload-artifact@v4
         with:
@@ -50,7 +89,7 @@ jobs:
 
   # Each Linux binary starts on a machine of its own kind.
   linux:
-    needs: build
+    needs: [version, build]
     strategy:
       matrix:
         include:
@@ -66,9 +105,10 @@ jobs:
           chmod +x "navi-${{ matrix.target }}"
           "./navi-${{ matrix.target }}" </dev/null 2>&1 | grep '^usage: navi'
           "./navi-${{ matrix.target }}" --help | grep -q navi
+          test "$("./navi-${{ matrix.target }}" --version)" = "navi ${{ needs.version.outputs.version }}"
 
   publish:
-    needs: [build, linux]
+    needs: [version, build, linux]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -79,6 +119,10 @@ jobs:
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        # A draft until every file is up: on a merge, the tag is made, at the
+        # commit built, only when it is published.
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/navi-* \
-            --title "navi ${GITHUB_REF_NAME#navi-}" --generate-notes
+          gh release create "navi-v$VERSION" dist/navi-* --target "$GITHUB_SHA" \
+            --title "navi v$VERSION" --generate-notes --draft
+          gh release edit "navi-v$VERSION" --draft=false

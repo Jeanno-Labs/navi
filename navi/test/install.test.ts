@@ -14,7 +14,7 @@ const HERE = `navi-${process.platform === 'darwin' ? 'darwin' : 'linux'}-${proce
 const BINARY = '#!/bin/sh\necho "usage: navi (stand-in)"\n'
 const exists = (p: string) => stat(p).then(() => true, () => false)
 
-/** GitHub's releases list, newest first: the Raycast jack-in's, then navi's with `assets`, and the files. */
+/** GitHub's releases list, not in version order: the Raycast jack-in's, navi's with `assets`, and the files. */
 async function releases({ assets = [HERE], sha = '' } = {}) {
   const server = createServer((req, res) => {
     const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
@@ -22,8 +22,10 @@ async function releases({ assets = [HERE], sha = '' } = {}) {
       return res.end(
         JSON.stringify([
           { tag_name: 'raycast-v2.0.0', assets: [{ browser_download_url: `${base}/download/raycast-v2.0.0/navi-raycast.tar.gz` }] },
-          { tag_name: 'navi-v9.9.9', assets: assets.map((a) => ({ browser_download_url: `${base}/download/navi-v9.9.9/${a}` })) },
-          { tag_name: 'navi-v9.9.8', assets: assets.map((a) => ({ browser_download_url: `${base}/download/navi-v9.9.8/${a}` })) },
+          ...['navi-v10.0.0-rc1', 'navi-v9.9.8', 'navi-v9.9.9', 'navi-vtest'].map((tag) => ({
+            tag_name: tag,
+            assets: assets.map((a) => ({ browser_download_url: `${base}/download/${tag}/${a}` })),
+          })),
         ], null, 2),
       )
     if (req.url === `/download/navi-v9.9.9/${HERE}`) return res.end(BINARY)
@@ -96,4 +98,56 @@ test('with no binary for this computer, or asked to, install.sh installs from so
   } finally {
     r.close()
   }
+})
+
+// BIN-9
+test('run again, install.sh downloads nothing when navi is the newest, and an update says from which version', async () => {
+  const r = await releases()
+  try {
+    const first = await install([], { NAVI_RELEASES: r.url })
+    assert.equal(first.code, 0, first.out)
+    const marker = join(first.home, '.local/share/navi-bin/.navi-install')
+    assert.equal(await readFile(marker, 'utf8'), '9.9.9\n')
+    const again = await install([], { NAVI_RELEASES: r.url }, first.home)
+    assert.equal(again.code, 0, again.out)
+    assert.equal(again.out, 'navi 9.9.9 is the newest.\n')
+    for (const [had, said] of [['9.9.8\n', 'navi 9.9.8 → 9.9.9'], ['', 'navi to 9.9.9']]) {
+      await writeFile(marker, had)
+      const update = await install([], { NAVI_RELEASES: r.url }, first.home)
+      assert.equal(update.code, 0, update.out)
+      assert.match(update.out, new RegExp(`Downloading ${HERE} .*\\nUpdated ${said.replaceAll('.', '\\.')}\\.\\n$`))
+      assert.equal(await readFile(marker, 'utf8'), '9.9.9\n')
+    }
+  } finally {
+    r.close()
+  }
+})
+
+// BIN-7
+test('a release from main is the newest tag one higher, or the base when that is higher', async () => {
+  const next = (base: string, ...tags: string[]) =>
+    new Promise<string>((done) => {
+      const child = spawn('sh', [join(import.meta.dirname, '..', 'scripts', 'next-version.sh'), base])
+      let out = ''
+      child.stdout.on('data', (c) => (out += c))
+      child.on('close', () => done(out.trim()))
+      child.stdin.end(tags.map((t) => `${t}\n`).join(''))
+    })
+  assert.equal(await next('0.1.0'), '0.1.0')
+  assert.equal(await next('0.1.0', 'navi-v0.1.0'), '0.1.1')
+  assert.equal(await next('0.1.0', 'navi-v0.1.9', 'navi-v0.1.10', 'navi-v0.1.2'), '0.1.11')
+  assert.equal(await next('0.2.0', 'navi-v0.1.10'), '0.2.0')
+})
+
+// BIN-9: GitHub not answering never swaps a single-file navi for a source one.
+test('when the releases cannot be read, a single-file navi is left as it is', async () => {
+  const r = await releases()
+  const first = await install([], { NAVI_RELEASES: r.url })
+  r.close()
+  assert.equal(first.code, 0, first.out)
+  const got = await install([], { NAVI_RELEASES: 'http://127.0.0.1:9/releases', NAVI_REPO: '/nowhere/navi.git' }, first.home)
+  assert.equal(got.code, 1)
+  assert.match(got.out, /could not find navi's newest release .*; navi was left as it is/)
+  assert.doesNotMatch(got.out, /Downloading navi to/)
+  assert.equal(await readFile(join(first.home, '.local/share/navi-bin/navi'), 'utf8'), BINARY)
 })
