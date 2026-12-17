@@ -1,12 +1,15 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { simulateReadableStream, type ModelMessage } from 'ai'
 import { callAt, createHarness, endsOnIntent, type HarnessConfig, type HarnessEvent, type HarnessOptions, type Model } from '../src/harness.ts'
 import type { Tab } from '../src/browser.ts'
 import { today } from '../src/args.ts'
+import { makeTools } from '../src/tools.ts'
+import { exchanges } from '../src/transcript.ts'
 import { undo } from '../src/undo.ts'
 
 type Part = Awaited<ReturnType<Model['doStream']>>['stream'] extends ReadableStream<infer P> ? P : never
@@ -166,7 +169,7 @@ test('every turn gets navi\'s system prompt and tools, rooted at the front end\'
   assert.ok(String(system?.content).endsWith(today()))
   assert.deepEqual(
     sent.tools?.map((t) => t.name).sort(),
-    ['edit_file', 'glob', 'grep', 'list_dir', 'read_file', 'remember', 'run_shell', 'write_file'],
+    ['command_output', 'edit_file', 'glob', 'grep', 'list_dir', 'read_file', 'remember', 'run_shell', 'stop_command', 'write_file'],
   )
 })
 
@@ -1168,4 +1171,156 @@ test('a call lost after the turn was carried on is asked for again too', async (
 test('a model call that failed is not asked again', async () => {
   const r = await turn([[...text('t1', lost), { type: 'error', error: new Error('gone') }, finish('stop')] as any, [...text('t2', 'x'), finish('stop')]])
   assert.equal(r.calls, 1)
+})
+
+const reads = (n: number, path = (i: number) => `f${i}.txt`) =>
+  Array.from({ length: n }, (_, i) => [call(`c${i}`, 'read_file', { path: path(i) }), finish('tool-calls')] as Part[])
+const promptOf = (c: Call) => JSON.stringify(c.prompt)
+
+// SES-23
+test('a turn that outgrows the window folds its earlier steps away, and keeps its prompt', async () => {
+  const cwd = await mkdtemp(join(tmpdir(), 'navi-h-'))
+  for (let i = 0; i < 8; i++) await writeFile(join(cwd, `f${i}.txt`), `${i}`.repeat(6000))
+  const model = fake([...reads(8), [...text('t', 'all read'), finish('stop')]])
+  const h = await harness(model, { cwd, contextWindow: 12_000, config: { web_search: false } })
+  const events = await collect(h.session().turn('read the eight files'))
+  const end = done(events)
+  assert.equal(end.text, 'all read')
+  assert.ok(events.filter((e) => e.type === 'compacted').length >= 1)
+  const last = model.doStreamCalls.at(-1)!
+  assert.match(promptOf(last), /read the eight files/)
+  assert.match(promptOf(last), /What was done:\\nthe summary\)\\n\\nread the eight files/)
+  assert.doesNotMatch(promptOf(last), /0{6000}/)
+  assert.match(promptOf(last), /7{6000}/)
+  // What is kept for the next turn is as short, begins at the prompt, and reads as one question and its answer.
+  assert.deepEqual(exchanges(end.history), [{ prompt: 'read the eight files', answer: 'all read' }])
+  assert.equal(promptOf(last).split('(navi: to make room').length, 2)
+  assert.ok(end.history.length < 12, `${end.history.length}`)
+  const ids = (type: string) => end.history.flatMap((m) => (typeof m.content === 'string' ? [] : (m.content as any[]).filter((p) => p.type === type).map((p) => p.toolCallId)))
+  assert.deepEqual(ids('tool-result'), ids('tool-call'))
+})
+
+// SES-23
+test('compacting a turn keeps the conversation before it apart', async () => {
+  const cwd = await mkdtemp(join(tmpdir(), 'navi-h-'))
+  for (let i = 0; i < 8; i++) await writeFile(join(cwd, `f${i}.txt`), `${i}`.repeat(6000))
+  const past = (size: number): ModelMessage[] => [{ role: 'user', content: 'my name is Sam' }, { role: 'assistant', content: 'y'.repeat(size) }]
+  const after = async (size: number) => {
+    const h = await harness(fake([...reads(8), [...text('t', 'all read'), finish('stop')]]), { cwd, contextWindow: 12_000, config: { web_search: false } })
+    const events = await collect(h.session(past(size)).turn('read the eight files'))
+    const { history } = done(events)
+    const last = events.filter((e) => e.type === 'compacted').at(-1) as { before: number }
+    assert.match(JSON.stringify(history[last.before]), /read the eight files/)
+    return history.slice(0, last.before)
+  }
+  assert.deepEqual(await after(10), past(10))
+  assert.equal((await after(12_000))[0].content, 'Summary of the earlier conversation:\nthe summary')
+})
+
+// SES-24: the backend's own count, when it is more than the estimate.
+test('the backend\'s count of a step decides when the turn is compacted', async () => {
+  const full = { type: 'finish', finishReason: 'tool-calls', usage: { inputTokens: 90_000, outputTokens: 1, totalTokens: 90_001 } } as Part
+  const cwd = await mkdtemp(join(tmpdir(), 'navi-h-'))
+  await writeFile(join(cwd, 'a.txt'), 'a'.repeat(7000))
+  const steps = (last: Part) => Array.from({ length: 12 }, (_, i) => [call(`c${i}`, 'read_file', { path: 'a.txt' }), call(`d${i}`, 'list_dir', { path: `${i}` }), i < 11 ? finish('tool-calls') : last] as Part[])
+  const compacted = async (last: Part) => {
+    const h = await harness(fake([...steps(last), [...text('t', 'ok'), finish('stop')]]), { cwd, contextWindow: 100_000, config: { web_search: false } })
+    return (await collect(h.session().turn('go'))).filter((e) => e.type === 'compacted').length
+  }
+  assert.equal(await compacted(finish('tool-calls')), 0)
+  assert.equal(await compacted(full), 1)
+})
+
+// HAR-19
+test('the last step of a turn has no tools, and says where things stand', async () => {
+  const model = fake([...reads(2), [...text('t', 'Two read, one left.'), finish('stop')]])
+  const end = done(await collect((await harness(model, { maxSteps: 3 })).session().turn('read three')))
+  assert.equal(end.text, 'Two read, one left.')
+  assert.deepEqual(model.doStreamCalls.map((c) => c.toolChoice?.type), ['auto', 'auto', 'none'])
+  assert.match(promptOf(model.doStreamCalls[2]), /\(navi: this is the last step of the turn/)
+  assert.doesNotMatch(JSON.stringify(end.history), /this is the last step/)
+})
+
+// HAR-19, HAR-12
+test('an answer asked for without tools is not sent back to work', async () => {
+  const model = fake([...reads(2), [...text('t', "Two read. Next, I'll read the third."), finish('stop')], [...text('u', 'more'), finish('stop')]])
+  const end = done(await collect((await harness(model, { maxSteps: 3 })).session().turn('read three')))
+  assert.equal(end.text, "Two read. Next, I'll read the third.")
+  assert.equal(model.doStreamCalls.length, 3)
+})
+
+// HAR-20
+test('waiting on a command for the same answer is not going in a circle', async () => {
+  const wait = Array.from({ length: 6 }, (_, i) => [call(`c${i}`, 'run_shell', { command: 'sleep 3.1; echo pending # safe-cmd' }), finish('tool-calls')] as Part[])
+  const model = fake([...wait, [...text('t', 'Merged.'), finish('stop')]])
+  await collect((await harness(model)).session().turn('merge when green'))
+  assert.equal(model.doStreamCalls.at(-1)!.toolChoice?.type, 'auto')
+})
+
+// HAR-20
+test('a model going round in a circle is asked to say where it is', async () => {
+  const same = fake([...reads(5, () => 'a.txt'), [...text('t', 'Stuck.'), finish('stop')]])
+  assert.equal(done(await collect((await harness(same)).session().turn('go'))).text, 'Stuck.')
+  assert.equal(same.doStreamCalls.at(-1)!.toolChoice?.type, 'none')
+  assert.match(promptOf(same.doStreamCalls.at(-1)!), /the last 5 steps did the same thing/)
+  const moving = fake([...reads(6), [...text('t', 'Done.'), finish('stop')]])
+  await collect((await harness(moving)).session().turn('go'))
+  assert.equal(moving.doStreamCalls.at(-1)!.toolChoice?.type, 'auto')
+})
+
+// ESC-2: more steps are allowed than a model may take before another is tried.
+test('a model still calling tools after 32 steps is struggling only where another can go on', async () => {
+  const cwd = await mkdtemp(join(tmpdir(), 'navi-h-'))
+  for (let i = 0; i < 40; i++) await writeFile(join(cwd, `f${i}.txt`), `${i}`)
+  const alone = fake([...reads(40), [...text('t', 'Done.'), finish('stop')]])
+  assert.equal(done(await collect((await harness(alone, { cwd })).session().turn('go'))).text, 'Done.')
+  const first = fake([...reads(40)])
+  const second = fake([[...text('t', 'Finished it.'), finish('stop')]])
+  const events = await collect(
+    (await harness(first, { cwd, escalate: async () => ({ model: second, contextWindow: 100_000, name: 'big', local: true }) })).session().turn('go'),
+  )
+  assert.equal(first.doStreamCalls.length, 32)
+  assert.equal(done(events).text, 'Finished it.')
+  const nowhere = fake([...reads(40), [...text('t', 'Done.'), finish('stop')]])
+  assert.equal(done(await collect((await harness(nowhere, { cwd, escalate: async () => null })).session().turn('go'))).text, 'Done.')
+})
+
+// ESC-2
+test('a step cut at its length while calling a tool is not a struggle', async () => {
+  const cut = fake([[...text('t', 'Writing it.'), call('c1', 'read_file', { path: 'a.txt' }), finish('length')]])
+  const other = fake([[...text('u', 'Mine.'), finish('stop')]])
+  const events = await collect(
+    (await harness(cut, { escalate: async () => ({ model: other, contextWindow: 100_000, name: 'big', local: false }) })).session().turn('go'),
+  )
+  assert.equal(events.filter((e) => e.type === 'escalated').length, 0)
+  assert.equal(other.doStreamCalls.length, 0)
+})
+
+// TL-56, TL-50
+test('nothing queued is written or run once the turn is stopped', async () => {
+  const cwd = await mkdtemp(join(tmpdir(), 'navi-h-'))
+  await writeFile(join(cwd, 'a.txt'), 'one\ntwo\n')
+  const stop = new AbortController()
+  const tools = makeTools(
+    { approve: async () => (stop.abort(), true), change: async () => (stop.abort(), true) },
+    { cwd, web: false },
+  )
+  const o = { toolCallId: 't', messages: [], abortSignal: stop.signal }
+  const edit = (old_text: string) => (tools.edit_file.execute as any)({ path: 'a.txt', old_text, new_text: 'x' }, o)
+  assert.deepEqual(await Promise.all([edit('one'), edit('two')]), ['stopped; nothing was written.', 'stopped; nothing was written.'])
+  assert.equal(await (tools.run_shell.execute as any)({ command: 'touch ran' }, o), 'command stopped before it ran.')
+  assert.deepEqual([await readFile(join(cwd, 'a.txt'), 'utf8'), existsSync(join(cwd, 'ran'))], ['one\ntwo\n', false])
+})
+
+// TL-55
+test('what a turn leaves running ends with it', async () => {
+  const cwd = await mkdtemp(join(tmpdir(), 'navi-h-'))
+  const model = fake([
+    [call('c1', 'run_shell', { command: 'echo $$ > pid; exec sleep 60 # safe-cmd', background: true }), finish('tool-calls')],
+    [...text('t', 'Started.'), finish('stop')],
+  ])
+  await collect((await harness(model, { cwd })).session().turn('go'))
+  const pid = Number(await readFile(join(cwd, 'pid'), 'utf8'))
+  assert.ok(pid > 1)
+  assert.throws(() => process.kill(pid, 0))
 })

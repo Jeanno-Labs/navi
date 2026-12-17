@@ -407,7 +407,11 @@ export function describeCall(name: string, input: unknown, where: Where): string
     case 'glob':
       return str('pattern') && `find ${cut(str('pattern')!, 40)}${path ? ` in ${shown}` : ''}`
     case 'run_shell':
-      return str('command') && `run ${cut(str('command')!)}`
+      return str('command') && `run ${cut(str('command')!)}${i.background === true ? ' in the background' : ''}`
+    case 'command_output':
+      return str('id') && (i.wait_seconds === 0 ? `look at command ${cut(str('id')!, 5)}` : `wait for command ${cut(str('id')!, 5)}`)
+    case 'stop_command':
+      return str('id') && `stop command ${cut(str('id')!, 5)}`
     case 'web_search':
       return str('query') && `search the web for "${cut(str('query')!, 50)}"`
     case 'fetch_url':

@@ -1,9 +1,7 @@
 import { tool } from 'ai'
 import { z } from 'zod'
 import { lstat, mkdir, readFile, readdir, realpath, writeFile } from 'node:fs/promises'
-import { exec } from 'node:child_process'
 import { basename, dirname, join, relative, resolve, isAbsolute, sep } from 'node:path'
-import { promisify } from 'node:util'
 import { homedir } from 'node:os'
 import { fetchUrl, webSearch, type SearchBackend } from './web.ts'
 import { makeSearch } from './search.ts'
@@ -13,11 +11,10 @@ import { CONTEXT_FILES } from './context.ts'
 import type { Action, Tab } from './browser.ts'
 import { cancels } from './page.ts'
 import { attach } from './attach.ts'
+import { LONGEST, makeShell, SHELL_TIMEOUT, type Shell } from './shell.ts'
 
 /** Files agents read into their instructions: navi's own, and Claude Code's and others'. */
 const CONTEXT_NAMES = new Set([...CONTEXT_FILES, 'GEMINI.md'])
-
-const run = promisify(exec)
 
 export interface Gate {
   /**
@@ -56,40 +53,6 @@ function clip(s: string): string {
   return s.length > MAX_OUTPUT ? `${s.slice(0, MAX_OUTPUT)}\n…[truncated]` : s
 }
 
-const SHELL_TIMEOUT = 120_000
-/** exec kills a command past this; its own default, 1 MB, is less than a verbose build prints. */
-const SHELL_BUFFER = 50 * 1024 * 1024
-
-/** TL-51 */
-function ends(s: string, room: number): string {
-  if (s.length <= room) return s
-  const start = Math.floor(room / 4)
-  return `${s.slice(0, start)}\n…[${s.length - room} characters left out]…\n${s.slice(s.length - (room - start))}`
-}
-
-/** TL-50, TL-51 */
-export function printed(stdout: string, stderr: string): string {
-  if (!stdout.trim() && !stderr.trim()) return '(no output)'
-  if (!stdout.trim() || !stderr.trim()) return ends(stdout.trim() ? stdout : stderr, MAX_OUTPUT)
-  const half = MAX_OUTPUT / 2
-  const out = ends(stdout, Math.max(half, MAX_OUTPUT - stderr.length))
-  const err = ends(stderr, Math.max(half, MAX_OUTPUT - stdout.length))
-  return `${out}${out.endsWith('\n') ? '' : '\n'}[stderr]\n${err}`
-}
-
-const timedOut = (ms: number) => `command stopped: still running after ${ms / 1000} s`
-
-/** TL-50 */
-function howItEnded(e: any, timeout: number): string {
-  if (e.name === 'AbortError') return 'command stopped'
-  if (e.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') return `command stopped: it printed more than ${SHELL_BUFFER / 1024 / 1024} MB`
-  // Before the exit code: a program that handles SIGTERM exits with one of its own.
-  if (e.killed) return timedOut(timeout)
-  if (typeof e.code === 'number') return `command failed (exit ${e.code})`
-  if (e.signal) return `command failed (${e.signal})`
-  return `command failed (${e.message})`
-}
-
 export interface ToolOptions {
   /** false removes web_search, so only the model talks to the network (TL-30). */
   web?: boolean
@@ -99,8 +62,8 @@ export interface ToolOptions {
   cwd?: string
   /** false forces the built-in grep/glob even where rg is installed (TL-31). */
   ripgrep?: boolean
-  /** In milliseconds (TL-50). */
-  shellTimeout?: number
+  /** Where commands run and those left running are held (TL-52); whoever gives it closes it. */
+  shell?: Shell
   /** false removes write_file and edit_file (TL-40). */
   write?: boolean
   /** Asked before DuckDuckGo (TL-44). */
@@ -135,12 +98,15 @@ const DIALOG = z
   .optional()
   .describe('the answer if the page asks in a pop-up: "ok", or the text a pop-up asks for. Without it a pop-up is answered Cancel and you are told what it asked')
 
+/** A change waiting its turn when the user stopped the answer. */
+const STOPPED = 'stopped; nothing was written.'
+
 /** The largest file browser_upload sends (BRW-19). */
 const UPLOAD_MAX = 50 * 1024 * 1024
 
 export function makeTools(
   gate: Gate,
-  { web = true, fetch = true, cwd = process.cwd(), ripgrep, shellTimeout = SHELL_TIMEOUT, write = true, search: backend, browser, look = true, see, memory, project, wrote }: ToolOptions = {},
+  { web = true, fetch = true, cwd = process.cwd(), ripgrep, shell = makeShell(cwd), write = true, search: backend, browser, look = true, see, memory, project, wrote }: ToolOptions = {},
 ) {
   const search = makeSearch({ cwd, ripgrep })
   const at = (path: string) => resolve(cwd, tilde(path))
@@ -172,6 +138,18 @@ export function makeTools(
     return { real, inside: within && !loaded && !link, moved }
   }
 
+  const changing = new Map<string, Promise<unknown>>()
+  /** TL-56: a model sends several changes to a file at once; each must start from the one before. */
+  const inTurn = (path: string, signal: AbortSignal | undefined, change: () => Promise<string>): Promise<string> => {
+    const file = at(path)
+    const mine = (changing.get(file) ?? Promise.resolve()).then(() => (signal?.aborted ? STOPPED : change()))
+    const done = mine.catch(() => {}).then(() => {
+      if (changing.get(file) === done) changing.delete(file)
+    })
+    changing.set(file, done)
+    return mine
+  }
+
   /** Shows the change, asks, and makes it only when approved (TL-38, TL-39). */
   const apply = async (path: string, before: string | null, after: string, signal?: AbortSignal, id?: string) => {
     // A path no one can read on the question line is not one to approve.
@@ -182,6 +160,7 @@ export function makeTools(
     const change: FileChange = { path, created: before === null, ...(moved && { lands: real }), ...diffLines(before ?? '', after) }
     if (!gate.change || !(await gate.change({ ...change, inside }, signal, id)))
       return `The user declined to ${summarize(change)}. Do not retry it; try another approach.`
+    if (signal?.aborted) return STOPPED
     try {
       // Approval can take minutes: a file changed meanwhile is not overwritten
       // with the old read, and a path that now leads elsewhere is not followed.
@@ -314,21 +293,32 @@ export function makeTools(
     }),
 
     run_shell: tool({
-      description: 'Run a shell command. The user is asked to approve it first.',
-      inputSchema: z.object({ command: z.string() }),
-      execute: async ({ command }, { abortSignal, toolCallId }) => {
+      description:
+        'Run a shell command. The user is asked to approve it first. One still running after ' +
+        `timeout_seconds (${SHELL_TIMEOUT} unless given, at most ${LONGEST}) is not stopped: it goes on in the background, and ` +
+        'command_output waits for it. Set background to true for a server, or a long job to work beside. ' +
+        'Whatever is still running when your answer ends is stopped; only what the user wants left running ' +
+        'goes after a `&`, with its output to a file, and these tools cannot reach it.',
+      inputSchema: z.object({ command: z.string(), timeout_seconds: z.number().optional(), background: z.boolean().optional() }),
+      execute: async ({ command, timeout_seconds, background }, { abortSignal, toolCallId }) => {
         if (!(await gate.approve(command, abortSignal, toolCallId)))
           return `The user declined to run: ${command}. Do not retry it; try another approach.`
-        try {
-          const running = run(command, { cwd, timeout: shellTimeout, maxBuffer: SHELL_BUFFER, signal: abortSignal })
-          const { stdout, stderr } = await running
-          // A server that shuts down cleanly on SIGTERM exits 0, which exec calls a success.
-          return `${running.child.killed ? `${timedOut(shellTimeout)}:\n` : ''}${printed(stdout, stderr)}`
-        } catch (e: any) {
-          // The model needs to see the failure to recover from it.
-          return `${howItEnded(e, shellTimeout)}:\n${printed(e.stdout ?? '', e.stderr ?? '')}`
-        }
+        return shell.run(command, { seconds: timeout_seconds, background, signal: abortSignal })
       },
+    }),
+
+    command_output: tool({
+      description:
+        'What a command running in the background has printed since you last looked, and how it ended if it has. ' +
+        `Waits for it to end, at most wait_seconds (${SHELL_TIMEOUT} unless given, at most ${LONGEST}; 0 to only look).`,
+      inputSchema: z.object({ id: z.string(), wait_seconds: z.number().optional() }),
+      execute: async ({ id, wait_seconds }, { abortSignal }) => shell.output(id, { wait: wait_seconds, signal: abortSignal }),
+    }),
+
+    stop_command: tool({
+      description: 'Stop a command running in the background.',
+      inputSchema: z.object({ id: z.string() }),
+      execute: async ({ id }) => shell.stop(id),
     }),
 
     write_file: tool({
@@ -336,13 +326,14 @@ export function makeTools(
         'Create a file, or replace one whole, with the given content. The user ' +
         'sees the change and may be asked first. To change part of a file, use edit_file.',
       inputSchema: z.object({ path: z.string(), content: z.string() }),
-      execute: async ({ path, content }, { abortSignal, toolCallId }) => {
-        try {
-          return await apply(path, await current(path), content, abortSignal, toolCallId)
-        } catch (e: any) {
-          return `could not read ${path}: ${e.message}`
-        }
-      },
+      execute: async ({ path, content }, { abortSignal, toolCallId }) =>
+        inTurn(path, abortSignal, async () => {
+          try {
+            return await apply(path, await current(path), content, abortSignal, toolCallId)
+          } catch (e: any) {
+            return `could not read ${path}: ${e.message}`
+          }
+        }),
     }),
 
     edit_file: tool({
@@ -351,21 +342,22 @@ export function makeTools(
         'the file exactly, whitespace included, and occur once: include enough ' +
         'surrounding lines to make it unique. Read the file first.',
       inputSchema: z.object({ path: z.string(), old_text: z.string(), new_text: z.string() }),
-      execute: async ({ path, old_text, new_text }, { abortSignal, toolCallId }) => {
-        let before: string | null
-        try {
-          before = await current(path)
-        } catch (e: any) {
-          return `could not read ${path}: ${e.message}`
-        }
-        if (before === null) return `${path} does not exist; use write_file to create it.`
-        if (!old_text) return 'old_text is empty; give the exact text to replace.'
-        const count = before.split(old_text).length - 1
-        if (count === 0) return `old_text was not found in ${path}; read the file and copy the text exactly.`
-        if (count > 1) return `old_text occurs ${count} times in ${path}; include more surrounding lines so it occurs once.`
-        // A function replacer, so `$&` and friends in new_text stay literal.
-        return apply(path, before, before.replace(old_text, () => new_text), abortSignal, toolCallId)
-      },
+      execute: async ({ path, old_text, new_text }, { abortSignal, toolCallId }) =>
+        inTurn(path, abortSignal, async () => {
+          let before: string | null
+          try {
+            before = await current(path)
+          } catch (e: any) {
+            return `could not read ${path}: ${e.message}`
+          }
+          if (before === null) return `${path} does not exist; use write_file to create it.`
+          if (!old_text) return 'old_text is empty; give the exact text to replace.'
+          const count = before.split(old_text).length - 1
+          if (count === 0) return `old_text was not found in ${path}; read the file and copy the text exactly.`
+          if (count > 1) return `old_text occurs ${count} times in ${path}; include more surrounding lines so it occurs once.`
+          // A function replacer, so `$&` and friends in new_text stay literal.
+          return apply(path, before, before.replace(old_text, () => new_text), abortSignal, toolCallId)
+        }),
     }),
 
     ...(memory !== undefined && {

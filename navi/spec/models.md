@@ -45,7 +45,7 @@ Which model answers comes from `model` in `~/.navi/config.json`, overridden by
 ## Claude Code and Codex
 
 - MOD-60: `claude` and `codex` name the Claude Code and Codex commands
-  installed on this computer. Each call runs the command once, on the
+  installed on this computer. A call runs the command (MOD-66), on the
   user's own login (a Claude or ChatGPT subscription), with no key:
   `ANTHROPIC_API_KEY` and `OPENAI_API_KEY` are not passed to it, so the
   login pays and not a key. `claude:<model>` passes the model on (`--model`,
@@ -89,6 +89,16 @@ Which model answers comes from `model` in `~/.navi/config.json`, overridden by
   reply is one call, and what is written after the calls is dropped, as their
   results were not yet known. One quoted as code, cut short or naming no tool
   given stays text (HAR-18).
+- MOD-66: Where there are tools, `claude` is kept open between the steps of
+  a conversation and sent only what is new, so that what it was sent before
+  comes from its cache and its thinking stays with it. A step goes on in a
+  kept one only when the system prompt, tools, model and every message before
+  are those it holds, and its answer is in the conversation as it gave it;
+  otherwise it starts afresh with the whole transcript (MOD-62), as it does
+  when the kept one has died. One is not kept when part of its answer was
+  dropped, when it was cut or failed, or past three quarters of its window.
+  At most four are kept, each for ten minutes; none keeps navi running or
+  outlives it.
 
 ## Resolution
 

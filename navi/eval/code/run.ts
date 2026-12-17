@@ -22,6 +22,7 @@ import { copyFile, mkdir, readdir, readFile, realpath, rename, rm, writeFile } f
 import { homedir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
+import { DEFAULT_STEPS } from '../../src/harness.ts'
 import { CASES, type Case, type Edit } from './cases.ts'
 
 const exec = promisify(execFile)
@@ -116,7 +117,7 @@ const naviWith = (id: string, name: string, model: string): Setup => ({
       tools: line.tools && Object.values<number>(line.tools).reduce((a, b) => a + b, 0),
       tokens: line.tokens,
       answer: last?.text,
-      ...(error ? { trouble: `model error: ${error}` } : line.steps >= 32 && { trouble: 'ran out of steps' }),
+      ...(error ? { trouble: `model error: ${error}` } : line.steps >= DEFAULT_STEPS && { trouble: 'ran out of steps' }),
     }
   },
 })

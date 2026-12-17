@@ -72,6 +72,39 @@ test('a path outside the working directory is marked so', async () => {
   assert.deepEqual(w.asked.map((c) => c.inside), [false, false])
 })
 
+// TL-56
+test('several edits to one file at once are all made, in order', async () => {
+  const w = await setup()
+  const out = await Promise.all([
+    w.call('edit_file', { path: 'a.txt', old_text: 'one', new_text: '1' }),
+    w.call('edit_file', { path: './a.txt', old_text: '1\ntwo', new_text: '1\n2' }),
+    w.call('edit_file', { path: 'a.txt', old_text: 'missing', new_text: 'x' }),
+    w.call('edit_file', { path: 'a.txt', old_text: 'three', new_text: '3' }),
+  ])
+  assert.match(out[2], /was not found/)
+  assert.deepEqual([0, 1, 3].map((i) => out[i].startsWith('edited')), [true, true, true])
+  assert.equal(await w.read('a.txt'), '1\n2\n3\n')
+})
+
+test('a declined edit leaves the next one to go on, and another file does not wait', async () => {
+  const cwd = await mkdtemp(join(tmpdir(), 'navi-w-'))
+  await writeFile(join(cwd, 'a.txt'), 'one\ntwo\n')
+  await writeFile(join(cwd, 'b.txt'), 'one\n')
+  let answer!: (yes: boolean) => void
+  const first = new Promise<boolean>((r) => (answer = r))
+  let asked = 0
+  const tools = makeTools({ approve: async () => true, change: async (c) => (c.path === 'a.txt' && !asked++ ? first : true) }, { cwd, web: false })
+  const edit = (path: string, old_text: string, new_text: string) =>
+    (tools.edit_file.execute as any)({ path, old_text, new_text }, { toolCallId: 't', messages: [] }) as Promise<string>
+  const one = edit('a.txt', 'one', '1')
+  const two = edit('a.txt', 'two', '2')
+  assert.match(await edit('b.txt', 'one', '1'), /^edited/)
+  answer(false)
+  assert.match(await one, /declined/)
+  assert.match(await two, /^edited/)
+  assert.equal(await readFile(join(cwd, 'a.txt'), 'utf8'), 'one\n2\n')
+})
+
 // TL-38: a symbolic link can lead out of the working directory however the path reads,
 // and a hidden file may be run by tools on their own.
 test('a path through a symbolic link that leads out, or to a hidden name, counts as outside', async () => {
@@ -188,6 +221,13 @@ test('the prompt steers file changes to the file tools only when they are there'
   const { systemPrompt } = await import('../src/args.ts')
   assert.match(systemPrompt('/x', [], '', false, false, true), /edit_file[^]*write_file[^]*never run_shell[^]*do not retry/)
   assert.doesNotMatch(systemPrompt('/x', [], '', false, false, false), /edit_file/)
+})
+
+// PRM-16
+test('the prompt asks for the tests that cover a change, and for everything only once', async () => {
+  const { systemPrompt } = await import('../src/args.ts')
+  assert.match(systemPrompt('/x', [], '', false, false, true), /tests that cover it[^]*everything at most once/)
+  assert.doesNotMatch(systemPrompt('/x', [], '', false, false, false), /tests that cover it/)
 })
 
 // TL-48: `~/x` is home, as a shell has it, never a folder named `~` here; and outside, so it asks (TL-38).

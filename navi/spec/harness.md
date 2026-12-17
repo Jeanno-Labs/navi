@@ -74,6 +74,14 @@ jack-ins are others (`jackins/NAVI.md`).
   turn ends with an error saying the call was not run, and the ledger
   records it as one (LED-1). A turn stopped, cut,
   failed or escalated is not asked again.
+- HAR-19: The last step a turn may take (CLI-9) is asked for without tools,
+  and the model is told so and to say what is done, what is left and how to
+  go on, so a turn out of steps ends with an answer. The note is not kept,
+  and what it answers is the end: HAR-12 and HAR-18 do not carry it on.
+  A turn of one step is not told, nor one that can still escalate (ESC-2).
+- HAR-20: The same when five steps in a row made the same calls and got the
+  same results: the model is going round in a circle. Not when one of them
+  waited over three seconds on commands: it is watching for something.
 
 ## Attachments
 

@@ -9,8 +9,8 @@ struggles, without losing what was done.
   resolved the same way, the first time a turn needs it. Unset, nothing
   escalates.
 - ESC-2: A turn struggles when its model call fails, when three tool calls
-  in a row fail, when it uses every step (CLI-9) still calling tools, or
-  when it ends with no answer. A turn the user stopped, or one where the
+  in a row fail, when it is still calling tools after 32 steps (or every step
+  it has, CLI-9, when that is fewer), or when it ends with no answer. A turn the user stopped, or one where the
   user declined an approval, does not struggle on that account.
 - ESC-3: A struggling turn goes on, once, on the escalation model: with
   everything the first model did so far, then a note to the new model saying

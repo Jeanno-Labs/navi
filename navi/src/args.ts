@@ -46,6 +46,7 @@ export function systemPrompt(
           'To change files, use edit_file (read the file first, then replace an exact passage)',
           'or write_file (a new file, or a whole rewrite), never run_shell. The user sees each',
           'change and may decline it; if they do, do not retry it.',
+          'Check a change with the tests that cover it as you go, and run everything at most once, when you are done.',
         ]
       : []),
     ...(web
