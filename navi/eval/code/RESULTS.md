@@ -20,9 +20,9 @@ After the fix and the review's, the five navi tasks only, at 97b28bd:
 | Claude Code, Sonnet | 4 of 5 | 84 s | 5 | 1053k (878k) | 15k |
 | navi, Sonnet | 5 of 5 | 89 s | 6 | 1085k (877k) | 37k |
 
-None of navi's 33 changes was lost. Both waited about 19 minutes on Claude's
-first reply in navi-sessions, so Claude Code ran out of time there; that task
-says nothing about either. The neosh tasks were not run again: an Android
+None of navi's 33 changes was lost. In navi-sessions navi waited 19 minutes
+on Claude's first reply, and Claude Code made 9 steps in 30 minutes before it
+was stopped; neither time says much about the setup. The neosh tasks were not run again: an Android
 emulator on the machine took six of its ten cores, and neosh's terminal tests
 fail under that load whoever runs them. One run per task: a difference of a
 step or two is within what a rerun changes.
