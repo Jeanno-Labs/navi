@@ -93,8 +93,14 @@ export function turns(history: ModelMessage[]): number {
 // navi's own notes to the model (UND-7, ESC-3), never what the user asked.
 const NOTES = /^(\(navi: [\s\S]*?\)(\n\n|$))+/
 
-/** RAY-20: a user message that is only navi's note, part of the turn it is in. */
-const isNote = (m: ModelMessage) => m.role === 'user' && !userText(m).names.length && NOTES.test(userText(m).prompt) && !userText(m).prompt.replace(NOTES, '').trim()
+/** SES-9: what compaction put in place of earlier turns, never a question. */
+const SUMMARY = 'Summary of the earlier conversation:\n'
+
+/** RAY-20: a user message that is only navi's note, part of the turn it is in, or a summary. */
+const isNote = (m: ModelMessage) =>
+  m.role === 'user' &&
+  !userText(m).names.length &&
+  ((NOTES.test(userText(m).prompt) && !userText(m).prompt.replace(NOTES, '').trim()) || userText(m).prompt.startsWith(SUMMARY))
 
 /** What the user asked, without navi's notes before it. */
 const asked = (m: ModelMessage) => userText(m).prompt.replace(NOTES, '')

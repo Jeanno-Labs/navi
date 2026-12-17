@@ -139,6 +139,20 @@ test('a question asked about files shows without their text', () => {
   )
 })
 
+// RAY-19, SES-23: a turn compacted within itself is asked again from the summary before it.
+test('lastQuestion of a compacted turn keeps what came before it', () => {
+  const history: ModelMessage[] = [
+    { role: 'user', content: 'Summary of the earlier conversation:\nThey are Sam.' },
+    { role: 'assistant', content: 'Understood.' },
+    { role: 'user', content: '(navi: to make room, your steps so far on the request below were summarised. Go on from there. What was done:\nread four files)\n\nread the eight files' },
+    { role: 'assistant', content: 'All read.' },
+  ]
+  const last = lastQuestion(history)!
+  assert.equal(last.prompt, 'read the eight files')
+  assert.deepEqual(last.before, history.slice(0, 2))
+  assert.deepEqual(exchanges(history).map((e) => e.question), ['read the eight files'])
+})
+
 // RAY-19, RAY-20: the latest question as asked, files and all, past navi's notes inside its turn.
 test('lastQuestion is the latest question with its files and what came before it', () => {
   const history: ModelMessage[] = [

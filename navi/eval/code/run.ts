@@ -151,7 +151,7 @@ const SETUPS: Setup[] = [
     },
   },
   naviWith('navi-sonnet', 'navi, Sonnet', 'claude:sonnet'),
-  naviWith('navi-muse', 'navi, Muse Ember', 'openrouter:meta/muse-ember-1.1:free'),
+  naviWith('navi-muse', 'navi, Muse Ember', 'openrouter:meta/muse-ember-1.1'),
 ]
 
 interface Result {

@@ -1,5 +1,34 @@
 # Code eval
 
+## 2026-12-17: long turns, Claude kept open
+
+Claude Code and navi on Sonnet, the two run task by task on the same machine,
+the same afternoon. Before the fix for edits lost in a batch (TL-56), all ten
+tasks, at e4daee4:
+
+| Setup | Passed | Median time | Median steps | Tokens in (cached) | Tokens out |
+|---|---|---|---|---|---|
+| Claude Code, Sonnet | 10 of 10 | 169 s | 8 | 3815k (3291k) | 80k |
+| navi, Sonnet | 10 of 10 | 292 s | 12 | 8921k (8278k) | 151k |
+
+78 of navi's 170 file changes were lost then: several edits to one file in a
+step were all made against the file as it was, and only the first was written.
+After the fix and the review's, the five navi tasks only, at 97b28bd:
+
+| Setup | Passed | Median time | Median steps | Tokens in (cached) | Tokens out |
+|---|---|---|---|---|---|
+| Claude Code, Sonnet | 4 of 5 | 84 s | 5 | 1053k (878k) | 15k |
+| navi, Sonnet | 5 of 5 | 89 s | 6 | 1085k (877k) | 37k |
+
+None of navi's 33 changes was lost. Both waited about 19 minutes on Claude's
+first reply in navi-sessions, so Claude Code ran out of time there; that task
+says nothing about either. The neosh tasks were not run again: an Android
+emulator on the machine took six of its ten cores, and neosh's terminal tests
+fail under that load whoever runs them. One run per task: a difference of a
+step or two is within what a rerun changes.
+
+## 2026-12-10 and 2026-12-11
+
 Claude Code and navi on Muse Ember: 2026-12-10, navi at 8450602. navi on Sonnet: 2026-12-11, at 3be4aa9 with neorouter's fix (Jeanno-Labs/neorouter#1). Run with `npx tsx eval/code/run.ts`; what each setup is, and how a task is checked, is there.
 
 | Setup | Passed | Median time | Median steps | Tokens in (cached) | Tokens out |

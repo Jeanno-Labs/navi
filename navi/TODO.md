@@ -28,6 +28,13 @@ add the requirement there first.
       navi's called back as `<tool_call>` blocks; setup lists them when
       installed and runs the login when needed. (`spec/models.md` MOD-60 to
       MOD-64, `spec/setup.md` SET-36 to SET-39, `spec/serve.md` SRV-11)
+- [x] Long turns: 200 steps, the last asked for an answer; compaction within
+      a turn; commands that outlive their wait; edits to one file in a batch
+      all made; Claude kept open between steps, so it reads from its cache.
+      (HAR-19, HAR-20, SES-23, SES-24, TL-52 to TL-56, PRM-16, MOD-66)
+- [ ] The eval again on a quiet machine, all ten tasks, three runs each, Muse
+      Ember too (now paid: OpenRouter dropped the free one). Then the full
+      test runs navi makes, which Claude Code makes fewer of. (`eval/code`)
 - [ ] Raycast's setup offering Claude and Codex, and `navi usage` showing a
       subscription's turns as such, not at list prices. (SET-36, LED-19)
 - [ ] Raycast: show reasoning a server sends apart (`reasoning_content`) when
