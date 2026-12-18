@@ -1,11 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
 import { mkdtemp, writeFile, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promptFrom, startsFresh } from '../src/args.ts'
 import * as args from '../src/args.ts'
-import { makeTools, printed } from '../src/tools.ts'
+import { makeShell, printed } from '../src/shell.ts'
+import { makeTools } from '../src/tools.ts'
 
 async function fixture() {
   const dir = await mkdtemp(join(tmpdir(), 'navi-'))
@@ -109,8 +111,8 @@ test('only /model and /help at the prompt are commands', () => {
     assert.equal(commandFrom(line), null, line)
 })
 
-const shell = (command: string, o: { signal?: AbortSignal; shellTimeout?: number } = {}) =>
-  (makeTools({ approve: async () => true }, { shellTimeout: o.shellTimeout }).run_shell.execute as any)(
+const shell = (command: string, o: { signal?: AbortSignal } = {}) =>
+  (makeTools({ approve: async () => true }).run_shell.execute as any)(
     { command },
     { toolCallId: 't', messages: [], abortSignal: o.signal },
   ) as Promise<string>
@@ -139,11 +141,83 @@ test('a stopped command says so, with what it had printed', async () => {
   assert.equal(await shell('echo started; exec sleep 5', { signal: stop.signal }), 'command stopped:\nstarted\n')
 })
 
-// TL-50: a server that handles SIGTERM exits with a code of its own, 0 included.
-test('a command that times out says so, however it takes being stopped', async () => {
-  const server = (code: number) => `exec node -e "process.on('SIGTERM', () => process.exit(${code})); console.log('listening'); setTimeout(() => {}, 20000)"`
-  for (const command of ['echo listening; exec sleep 20', server(143), server(0)])
-    assert.equal(await shell(command, { shellTimeout: 1500 }), 'command stopped: still running after 1.5 s:\nlistening\n', command)
+// TL-52
+test('a command still running at its time goes on, and can be waited for', async () => {
+  const sh = makeShell(undefined, 0.3)
+  assert.match(await sh.run('echo one; sleep 1; echo two; exit 3'), /^still running after 0\.\d s, so it goes on in the background as command 1; .*So far:\none\n$/)
+  assert.match(await sh.output('1', { wait: 0 }), /^command 1 is still running after 0\.\d s\. New output:\n\(no output\)$/)
+  assert.equal(await sh.output('1', { wait: 10 }), 'command 1 failed (exit 3). New output:\ntwo\n')
+  assert.equal(await sh.output('1'), 'There is no command 1 running.')
+  assert.equal(await sh.run('sleep 1; echo done', { seconds: 5 }), 'done\n')
+})
+
+// TL-53
+test('a background command is given back at once, unless it fails at once', async () => {
+  const sh = makeShell(undefined)
+  const t = Date.now()
+  assert.match(await sh.run('echo up; sleep 30', { background: true }), /^running in the background as command 1; .*So far:\nup\n$/)
+  assert.ok(Date.now() - t < 5000)
+  assert.equal(await sh.run('echo no such port >&2; exit 2', { background: true }), 'command failed (exit 2):\nno such port\n')
+  assert.equal(await sh.output('7', { wait: 0 }), 'There is no command 7; running: 1.')
+  assert.equal(await sh.stop('1'), 'command 1 stopped. New output:\n(no output)')
+})
+
+// TL-54: what the command started ends with it, and a server that takes SIGTERM its own way is still stopped.
+test('stopping a command stops all it started', async () => {
+  const sh = makeShell(undefined)
+  const alive = (pid: number) => {
+    try {
+      return process.kill(pid, 0)
+    } catch {
+      return false
+    }
+  }
+  const pidsOf = async (line: string) => (await sh.run(line, { background: true })).split('So far:\n')[1].trim().split('\n').map(Number)
+  const child = await pidsOf('sh -c \'echo $$; sleep 60\' & sleep 60')
+  const stubborn = await pidsOf(`node -e "process.on('SIGTERM', () => {}); console.log(process.pid); setTimeout(() => {}, 60000)" & wait`)
+  assert.ok([...child, ...stubborn].every(alive))
+  await sh.close()
+  await new Promise((r) => setTimeout(r, 100))
+  assert.deepEqual([...child, ...stubborn].filter(alive), [])
+})
+
+// TL-53
+test('only commands still running count against how many may', async () => {
+  const sh = makeShell(undefined)
+  const begin = (line: string) => sh.run(line, { background: true })
+  const said = await Promise.all(Array.from({ length: 10 }, () => begin('sleep 1.3')))
+  assert.equal(said.filter((s) => s.startsWith('8 commands are running already')).length, 2)
+  await new Promise((r) => setTimeout(r, 800))
+  assert.match(await begin('sleep 5'), /^running in the background/)
+  await sh.close()
+})
+
+// TL-55
+test('a command in its first wait is stopped on closing, and what runs ends with navi', async () => {
+  const sh = makeShell(undefined)
+  const one = sh.run('sleep 20')
+  await new Promise((r) => setTimeout(r, 100))
+  await sh.close()
+  assert.equal(await one, 'command stopped:\n(no output)')
+  const script = `import { makeShell } from ${JSON.stringify(import.meta.resolve('../src/shell.ts'))}
+process.once('SIGTERM', () => process.exit(143))
+console.log((await makeShell(undefined).run('sh -c "echo \\$\\$; exec sleep 60" & wait', { background: true })).split('So far:\\n')[1].trim())
+setInterval(() => {}, 1000)`
+  const child = spawn(process.execPath, ['--import', import.meta.resolve('tsx'), '--input-type=module', '-e', script], { stdio: ['ignore', 'pipe', 'inherit'] })
+  const pid = Number(await new Promise<string>((r) => child.stdout.once('data', (d) => r(String(d)))))
+  assert.ok(process.kill(pid, 0))
+  child.kill('SIGTERM')
+  await new Promise((r) => child.once('exit', r))
+  await new Promise((r) => setTimeout(r, 200))
+  assert.throws(() => process.kill(pid, 0))
+})
+
+// TL-50: what a command leaves running keeps its output open, which used to hold the call until its time was up.
+test('a command is over when its shell is, whatever it left behind; and nothing waits for typing', async () => {
+  const t = Date.now()
+  assert.equal(await shell('sleep 5 & echo started'), 'started\n')
+  assert.equal(await shell('cat; echo done'), 'done\n')
+  assert.ok(Date.now() - t < 4000)
 })
 
 // TL-50

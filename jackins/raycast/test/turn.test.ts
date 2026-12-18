@@ -45,7 +45,7 @@ test('RAY-2: tool lines show while running, above the text that follows, and sta
 
 test('RAY-2: failed, judged-safe and compacted steps are marked', () => {
   const t = fold([
-    { type: 'compacted', messages: 12 },
+    { type: 'compacted', messages: 12, before: 2 },
     { type: 'tool-call', id: '1', name: 'run_shell', input: { command: 'ls' } },
     { type: 'auto-approved', command: 'ls' },
     { type: 'tool-result', id: '1', name: 'run_shell', output: '', error: false },

@@ -71,6 +71,10 @@ test('a tool call reads in plain words', () => {
   assert.equal(d('list_dir', { path: '/home/u/proj' }), 'list .')
   assert.equal(d('grep', { pattern: 'load_config', path: '/home/u/proj/src' }), 'search for "load_config" in src')
   assert.equal(d('run_shell', { command: 'ls -la\npwd' }), 'run ls -la ↵ pwd')
+  assert.equal(d('run_shell', { command: 'make', background: true }), 'run make in the background')
+  assert.equal(d('command_output', { id: '2' }), 'wait for command 2')
+  assert.equal(d('command_output', { id: '2', wait_seconds: 0 }), 'look at command 2')
+  assert.equal(d('stop_command', { id: '2' }), 'stop command 2')
   assert.equal(d('web_search', { query: 'json decode error' }), 'search the web for "json decode error"')
   assert.equal(d('fetch_url', { url: 'https://example.com/a' }), 'fetch https://example.com/a')
   // A path outside both stays whole; a call with no words is undefined.

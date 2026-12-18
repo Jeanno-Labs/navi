@@ -35,6 +35,19 @@ summarised, in place, by the session's model.
   summarised.
 - SES-11: The compacted history is what gets saved, so the file stays bounded.
   "· compacted N messages" is printed on stderr when it happens.
+- SES-23: Within a turn, before each step after the first, the same limit
+  holds. Over it, the turn's earlier steps are summarised in a note of navi's
+  above the turn's prompt, which stays as it was written, and the model goes
+  on from its latest steps: up to a third of the budget, and always the last
+  one. The conversation before the turn is summarised on its own (SES-9),
+  unless it is under a tenth of the budget, so the prompt can still be asked
+  again from what came before it (HAR-13, RAY-19, JOB-42). A call is never
+  separated from its result. That is what is saved, too. Nothing is summarised
+  when it would free less than a fifth of the budget, or once the turn is
+  stopped; a summary that fails leaves the steps out and says so.
+- SES-24: Within a turn the size is the larger of the estimate (SES-7) and
+  what the backend counted for the step before plus that step's results; when
+  the backend counts more than the estimate, what is kept shrinks to match.
 
 ## Managing them
 

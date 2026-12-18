@@ -1,4 +1,4 @@
-import { generateText, stepCountIs, streamText, type LanguageModel, type ModelMessage } from 'ai'
+import { generateText, stepCountIs, streamText, type LanguageModel, type ModelMessage, type StepResult } from 'ai'
 import { configDir, readConfig } from 'neorouter'
 import { existsSync } from 'node:fs'
 import { readdir } from 'node:fs/promises'
@@ -13,11 +13,12 @@ import { makeRecorder, takeNote } from './undo.ts'
 import { allowCommand, gated, plantedIn, type Answer } from './approve.ts'
 import { judge, MAX_JUDGED_DIFF } from './judge.ts'
 import { THINK_OFF, withoutThinking } from './think.ts'
+import { makeShell, type Shell } from './shell.ts'
 import { makeTools } from './tools.ts'
 import { summarize, type FileChange } from './diff.ts'
 
 export type { FileChange } from './diff.ts'
-import { compact, estimateTokens } from './compact.ts'
+import { budget, compact, compactTurn, estimateTokens } from './compact.ts'
 import { splitUserContent, userContent, type Attachment } from './attach.ts'
 
 export { attach, attachmentsOf, splitUserContent, type Attachment } from './attach.ts'
@@ -38,7 +39,13 @@ export { allowable, type Answer } from './approve.ts'
 /** A model object, e.g. neorouter's `auto()`; never a gateway id string. */
 export type Model = Exclude<LanguageModel, string>
 
-export const DEFAULT_STEPS = 32
+export const DEFAULT_STEPS = 200
+/** How many steps a model gets before it counts as struggling, where another can go on (ESC-2). */
+const STRUGGLE_STEPS = 32
+/** Steps in a row making the same calls to the same end (HAR-20). */
+const STUCK = 5
+/** In ms, what a step spends on commands when it is waiting for something. */
+const WATCHING = 3000
 
 /** The parts of `~/.navi/config.json` the harness reads. */
 export interface HarnessConfig {
@@ -139,7 +146,8 @@ export const CUT_NOTE = 'cut short: the answer reached the model’s token cap (
 
 export type HarnessEvent =
   /** The history outgrew the window and its older part was summarised (SES-11). */
-  | { type: 'compacted'; messages: number }
+  /** `before`: how many messages of the history now come before the turn's prompt. */
+  | { type: 'compacted'; messages: number; before: number }
   /** Answer text as it arrives. */
   | { type: 'text'; text: string }
   /** The model has begun thinking, once per step that thinks; what it thinks is never passed on (MOD-51). */
@@ -260,6 +268,7 @@ export async function createHarness(o: HarnessOptions): Promise<Harness> {
     let answered = so.answered
     let busy = false
     let tab: Tab | null = null
+    let running: Shell | undefined
     const browser = browsing ? () => (tab ??= o.browser!()) : undefined
 
     async function* turn(
@@ -281,7 +290,9 @@ export async function createHarness(o: HarnessOptions): Promise<Harness> {
         fell = e
         events.push({ type: 'fell-back', ...e })
       })
-      const work = run(prompt, attachments, stop.signal, events.push, again, note, () => fell).then(events.close, events.fail)
+      const work = run(prompt, attachments, stop.signal, events.push, again, note, () => fell)
+        .finally(() => running?.close())
+        .then(events.close, events.fail)
       try {
         yield* events
       } finally {
@@ -323,11 +334,13 @@ export async function createHarness(o: HarnessOptions): Promise<Harness> {
           return ok
         })
       const packed = await compact(o.model, history, { contextWindow: o.contextWindow, extraTokens: systemTokens })
-      if (packed.compacted) emit({ type: 'compacted', messages: packed.compacted })
+      if (packed.compacted) emit({ type: 'compacted', messages: packed.compacted, before: packed.messages.length })
       // UND-7: what the user undid since, said before what they ask now.
       const undone = await takeNote(home, o.cwd).catch(() => undefined)
       const notes = [undone, note && `(navi: ${note})`].filter(Boolean).join('\n\n')
       const sent: ModelMessage[] = [...packed.messages, { role: 'user', content: userContent(notes ? `${notes}\n\n${prompt}` : prompt, attachments) }]
+      // Where this turn's prompt is, which compaction keeps as it was written (SES-23).
+      let promptAt = sent.length - 1
       const recorder = makeRecorder(home, o.cwd, prompt, undefined, o.job)
 
       // A tool runs as soon as its call is parsed, which can be before the
@@ -394,10 +407,11 @@ export async function createHarness(o: HarnessOptions): Promise<Harness> {
         const what = where ? `remember for ${basename(where)}: ${fact}` : `remember: ${fact}`
         return (await ask(what, toolSignal ?? signal, undefined, undefined, fact, where)) !== false
       }
+      const shell = (running = makeShell(o.cwd))
       const tools = makeTools(
         { approve, change, act, remember },
         {
-          web, fetch, write, cwd: o.cwd, ripgrep: o.ripgrep, search: searchBackend(config.search), browser,
+          web, fetch, write, shell, cwd: o.cwd, ripgrep: o.ripgrep, search: searchBackend(config.search), browser,
           look: (config.browser as { look?: unknown } | undefined)?.look !== false,
           // BRW-18: a picture shown apart, so the conversation stays text and tool calls go on.
           see: async (picture, question, toolSignal, mediaType = 'image/jpeg') =>
@@ -433,13 +447,16 @@ export async function createHarness(o: HarnessOptions): Promise<Harness> {
         return to && to.name !== named.model ? to : null
       }
 
-      const attempt = async (m: Model, messages: ModelMessage[], struggle: boolean, limit = maxSteps) => {
+      const attempt = async (m: Model, messages: ModelMessage[], struggle: boolean, limit = maxSteps, contextWindow = o.contextWindow) => {
         const own = new AbortController()
         const onStop = () => own.abort()
         if (signal.aborted) own.abort()
         else signal.addEventListener('abort', onStop, { once: true })
         // Messages of the finished steps; the step in flight only adds its text.
         let finished: ModelMessage[] = []
+        // SES-23: how many of its messages were folded away, and what is sent in their place.
+        let folded = 0
+        let instead: ModelMessage[] = []
         let lastText = ''
         let partial = ''
         let stopped = signal.aborted
@@ -448,6 +465,10 @@ export async function createHarness(o: HarnessOptions): Promise<Harness> {
         let lastCalledTools = false
         let called = false
         let taken = 0
+        // HAR-19, HAR-20: it was told to stop there and answer.
+        let wrapped = false
+        const waitedBefore = shell.waited()
+        const waits: number[] = []
         // LED-18: what its steps used, as the backend counted.
         let tokens: Tokens | undefined
         // HAR-11: how the last step ended.
@@ -461,7 +482,31 @@ export async function createHarness(o: HarnessOptions): Promise<Harness> {
               system: `${system}${remembering ? memorySection(await readMemory(home), project ? { root: project, facts: await readMemory(home, project) } : undefined) : ''}\n${today()}`,
               tools,
               messages,
-              stopWhen: stepCountIs(limit),
+              stopWhen: [stepCountIs(limit), async ({ steps }) => struggle && steps.length >= STRUGGLE_STEPS && !!(await target())],
+              prepareStep: async ({ steps: before, messages: all }) => {
+                let now = [...instead, ...all.slice(folded)]
+                // As the backend counted the last step, when that is more than the estimate (SES-7).
+                const last = before.at(-1)
+                const results = all.slice(all.findLastIndex((m) => m.role === 'assistant') + 1)
+                const counted = last && folded < all.length ? (last.usage.inputTokens ?? 0) + (last.usage.outputTokens ?? 0) + estimateTokens(results) : 0
+                const estimated = systemTokens + estimateTokens(now)
+                if (before.length && Math.max(counted, estimated) > budget(contextWindow)) {
+                  const packed = await compactTurn(m, now, promptAt, { contextWindow, abortSignal: own.signal, ratio: counted / estimated })
+                  if (packed) {
+                    now = instead = packed.messages
+                    folded = all.length
+                    promptAt = packed.promptAt
+                    emit({ type: 'compacted', messages: packed.compacted, before: promptAt })
+                  }
+                }
+                // HAR-19, HAR-20
+                if (last) waits.push(shell.waited() - waits.reduce((a, b) => a + b, waitedBefore))
+                const why = limit > 1 && before.length === limit - 1 ? 'this is the last step of the turn' : stuck(before, waits) ? `the last ${STUCK} steps did the same thing` : undefined
+                if (!why || (struggle && (await target()))) return { messages: now }
+                const note: ModelMessage = { role: 'user', content: `(navi: ${why}, so there are no more tools for now. Say what is done, what is left, and how to go on.)` }
+                wrapped = true
+                return { messages: [...now, note], toolChoice: 'none' }
+              },
               abortSignal: own.signal,
               // The default logs to the console; errors are events here (HAR-5).
               onError: () => {},
@@ -540,10 +585,11 @@ export async function createHarness(o: HarnessOptions): Promise<Harness> {
         const kept: ModelMessage[] = partial && !trouble ? [{ role: 'assistant', content: partial }] : []
         const text = trouble ? '' : partial || lastText
         if (struggle && !trouble && !stopped && !failed && (await target())) {
-          if (taken >= maxSteps && lastCalledTools) trouble = `it used all ${maxSteps} steps still calling tools`
+          if (lastCalledTools && taken >= Math.min(limit, STRUGGLE_STEPS)) trouble = `it was still calling tools after ${taken} steps`
           else if (!text.trim()) trouble = 'it gave no answer'
         }
-        return { messages: withoutThinking([...finished, ...kept]), text, stopped, trouble, cut: cut && !stopped && !trouble, called, tokens }
+        const whole = withoutThinking([...instead, ...[...messages, ...finished, ...kept].slice(folded)])
+        return { whole, text, stopped, trouble, cut: cut && !stopped && !trouble, called, wrapped, tokens }
       }
 
       const kind = kindOf(prompt, attachments?.length ?? 0)
@@ -560,10 +606,10 @@ export async function createHarness(o: HarnessOptions): Promise<Harness> {
         emit({ type: 'escalated', from: named.model, to: routed.name, local: routed.local, reason: away, routed: true })
       }
       // Escalation is only tried where there is somewhere to go (ESC-3).
-      const first = routed ? await attempt(streamable(routed.model), sent, false) : await attempt(model, sent, !!o.escalate)
+      const first = routed ? await attempt(streamable(routed.model), sent, false, maxSteps, routed.contextWindow) : await attempt(model, sent, !!o.escalate)
       let done = first
       let tokens = first.tokens
-      let whole = [...sent, ...first.messages]
+      let whole = first.whole
       const to = !routed && first.trouble && !first.stopped ? await target() : null
       if (to && first.trouble) {
         escalated = { from: named.model, reason: first.trouble, ...(first.tokens && { tokens: first.tokens }) }
@@ -574,9 +620,9 @@ export async function createHarness(o: HarnessOptions): Promise<Harness> {
           role: 'user',
           content: `(navi: the model that started on this struggled: ${first.trouble}. Carry on from where it got to and finish the task above.)`,
         }
-        done = await attempt(streamable(to.model), [...whole, note], false)
+        done = await attempt(streamable(to.model), [...whole, note], false, maxSteps, to.contextWindow)
         tokens = done.tokens
-        whole = [...whole, note, ...done.messages]
+        whole = done.whole
       }
       const ended = () => !escalated && !failed && !done.stopped && !done.trouble && !done.cut
       const carryOn = async (content: string, limit?: number) => {
@@ -584,7 +630,7 @@ export async function createHarness(o: HarnessOptions): Promise<Harness> {
         emit({ type: 'text', text: '\n\n' })
         const more = await attempt(model, [...whole, note], false, limit)
         tokens = more.tokens ? addTokens(tokens, { inputTokens: more.tokens.in, outputTokens: more.tokens.out, cachedInputTokens: more.tokens.cached }) : tokens
-        whole = [...whole, note, ...more.messages]
+        whole = more.whole
         done = { ...more, called: done.called || more.called }
       }
       const joined = (...said: string[]) => said.map((s) => s.trim()).filter(Boolean).join('\n\n')
@@ -594,6 +640,11 @@ export async function createHarness(o: HarnessOptions): Promise<Harness> {
       const findCall = async () => {
         let said = ''
         let at = callAt(done.text)
+        // It had no tools left to call: what it said before stands.
+        if (done.wrapped && at >= 0 && done.text.slice(0, at).trim()) {
+          done.text = done.text.slice(0, at).trim()
+          return
+        }
         for (; at >= 0 && ended() && asks < 2 && steps < maxSteps; asks++, at = callAt(done.text)) {
           said = joined(said, done.text.slice(0, at))
           await carryOn('(navi: your last tool call could not be read, so nothing ran. Make it again, in the form the tools are called in.)', maxSteps - steps)
@@ -606,13 +657,14 @@ export async function createHarness(o: HarnessOptions): Promise<Harness> {
       }
       if (callAt(done.text) >= 0) await findCall()
       // HAR-12: a turn that stopped on saying what it would do next is carried on, once.
-      if (ended() && done.called && endsOnIntent(done.text)) {
+      if (ended() && done.called && !done.wrapped && endsOnIntent(done.text)) {
         const said = done.text
         await carryOn('(navi: you stopped after saying what you would do next. Go on and do it, then answer.)', Math.max(1, maxSteps - steps))
         if (callAt(done.text) >= 0) await findCall()
         done.text = done.text.trim() ? `${said.trimEnd()}\n\n${done.text}` : said
       }
       history = whole
+      await shell.close()
       // HAR-14: the ledger counts the turn for the link that answered it.
       const fell = fellBack()
       if (!escalated && fell) answering = { model: fell.to.label, local: fell.to.local }
@@ -681,6 +733,13 @@ export function endsOnIntent(text: string): boolean {
   const last = t.split(/\n+/).at(-1)!.split(/(?<=[.!:])\s+/).filter(Boolean).at(-1) ?? ''
   const m = /\b(?:let me|let's|i'll|i will|i'm going to|i am going to|next,? i)\s+(?:now\s+|then\s+|go ahead and\s+)?(\w+)/i.exec(last)
   return !!m && !/^(know|be|keep|wait|stop|leave|need|have)$/i.test(m[1]) && !/\b(if|whenever|when|once) you\b/i.test(last)
+}
+
+/** HAR-20; a step that waited on a command is watching something, not going in a circle. */
+function stuck(steps: StepResult<any>[], waits: number[]): boolean {
+  if (waits.slice(-STUCK).some((ms) => ms > WATCHING)) return false
+  const last = steps.slice(-STUCK).map((s) => JSON.stringify([s.toolCalls.map((c) => [c.toolName, c.input]), s.toolResults.map((r) => r.output)]))
+  return last.length === STUCK && last.every((s) => s === last[0])
 }
 
 /** Where a tool call written as text starts (HAR-18), or -1; quoted as code, it is only talked about. */

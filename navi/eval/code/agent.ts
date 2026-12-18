@@ -14,7 +14,8 @@ import { parseModelSpec, walkChain } from '../../src/spec.ts'
 
 const [spec, home] = process.argv.slice(2)
 let said = Promise.resolve()
-const say = (event: unknown) => void (said = new Promise((done) => process.stdout.write(`${JSON.stringify(event)}\n`, () => done())))
+const began = Date.now()
+const say = (event: object) => void (said = new Promise((done) => process.stdout.write(`${JSON.stringify({ ...event, at: Date.now() - began })}\n`, () => done())))
 process.env.NEOROUTER_QUIET = '1'
 
 // The user's keys and endpoints; nothing that would change what is measured.

@@ -194,7 +194,7 @@ const ABOUT = [
   '  --once             with -p on a terminal: answer, then exit rather than keep asking',
   '  --session NAME     keep the conversation under NAME, from any directory',
   '  --model SPEC       use another model chain for this run',
-  '  --max-steps N      model responses per turn (default 32)',
+  '  --max-steps N      model responses per turn (default 200)',
   'navi setup           choose models and keys; --check only reports',
   'navi sessions        running and saved conversations; go to one by number; show one as Markdown; clear one or --all',
   'navi serve           an OpenAI-compatible server on 127.0.0.1 for other apps, and jobs;',

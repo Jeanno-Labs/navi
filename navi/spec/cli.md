@@ -76,7 +76,8 @@
 ## Turns
 
 - CLI-9: One turn is one harness turn (HAR-2) with tools, stopping after
-  `--max-steps` steps (default 32). A step is one model response.
+  `--max-steps` steps (default 200). A step is one model response. The last
+  one answers (HAR-19).
 - CLI-10: Each tool call is echoed to stderr, dimmed, as it happens.
 - CLI-11: The answer goes to stdout. Everything else — backend announcement,
   tool echo, hints, errors — goes to stderr, so stdout can be piped.

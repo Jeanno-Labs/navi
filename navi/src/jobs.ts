@@ -267,11 +267,15 @@ export async function makeJobs(d: JobDeps): Promise<Jobs> {
       const { session, model } = await d.start({ job: job.id, directory: job.directory, history: job.history, approve, ...(answered && { answered }) })
       job.model = model
       const errors: string[] = []
+      let before = job.turn.before
       for await (const e of session.turn(prompt, { signal: stop.signal, ...(attachments?.length && { attachments }) })) {
         if (e.type === 'tool-call') job.log.push(`· ${e.name}(${brief(e.input)})`)
         else if (e.type === 'tool-result' && e.error) job.log.push(`  failed: ${brief(e.output)}`)
         else if (e.type === 'auto-approved') job.log.push(`· ${e.allowed ? 'allowed' : 'auto-approved'}: ${e.command}`)
-        else if (e.type === 'compacted') job.log.push(`· compacted ${e.messages} messages`)
+        else if (e.type === 'compacted') {
+          before = e.before
+          job.log.push(`· compacted ${e.messages} messages`)
+        }
         // CLI-50: the same line a turn in the terminal says.
         else if (e.type === 'fell-back') {
           job.model = e.to.label
@@ -284,6 +288,7 @@ export async function makeJobs(d: JobDeps): Promise<Jobs> {
           job.log.push(`error: ${message(e.error)}`)
         } else if (e.type === 'done') {
           job.history = e.history
+          job.turn.before = before
           job.answer = e.text
           if (e.cut) {
             job.log.push(`· ${CUT_NOTE}`)

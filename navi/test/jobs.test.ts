@@ -144,6 +144,43 @@ test('a job can be stopped, waiting or not, and fails when its model does', asyn
   assert.equal(none.jobs.get(j.id)!.status, 'failed')
 })
 
+// JOB-42, SES-23: what was before the turn may be shorter after it.
+test('a failed turn that was compacted is tried again from before it', async () => {
+  const seen: ModelMessage[][] = []
+  const summary: ModelMessage[] = [{ role: 'user', content: 'Summary of the earlier conversation:\nx' }, { role: 'assistant', content: 'Understood.' }]
+  let turns = 0
+  const { jobs } = await setup({
+    start: async ({ approve, history }) => {
+      const s = fakeSession(approve, history)
+      return {
+        model: 'small',
+        session: {
+          get history() {
+            return s.history
+          },
+          async *turn(prompt, o = {}) {
+            seen.push(history)
+            if (++turns !== 3) return yield* s.turn(prompt, o)
+            yield { type: 'compacted', messages: 9, before: 2 } as const
+            yield { type: 'error', error: new Error('gone') } as const
+            yield { type: 'done', history: [...summary, { role: 'user', content: prompt }, { role: 'assistant', content: 'Looking.' }], text: '', empty: true, stopped: false } as const
+          },
+        } as Session,
+      }
+    },
+  })
+  const job = jobs.create('one', '/tmp')
+  await jobs.idle()
+  for (const p of ['two', 'three']) {
+    jobs.reply(job.id, p)
+    await jobs.idle()
+  }
+  assert.equal(jobs.get(job.id)!.status, 'failed')
+  assert.equal(jobs.retry(job.id), undefined)
+  await jobs.idle()
+  assert.deepEqual(seen.at(-1), summary)
+})
+
 // JOB-42
 test('a failed turn is tried again in the same job, with its files, never asked twice', async () => {
   const seen: { prompt: string; files?: string[] }[] = []

@@ -42,3 +42,6 @@ Rebuilt at startup and sent with every turn.
   than from memory, giving the command to type. When the front end names
   another manual (CLI-47), it says that one is for the program navi is
   running in, by name, and to read it for questions about that program.
+- PRM-16: When write_file and edit_file are available, says to check a change
+  with the tests that cover it along the way, and to run everything at most
+  once, at the end.

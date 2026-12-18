@@ -55,17 +55,34 @@ send anything off the machine.
 - ~~TL-16: Output is stdout, else stderr.~~ Replaced by TL-50.
 - ~~TL-17: A failing command returns its stderr or error message.~~ Replaced
   by TL-50: test runners print what failed on stdout.
-- TL-50: Commands run through the shell with a 120s timeout. The result is
-  what the command printed: stdout, then stderr under a `[stderr]` line when
-  it printed both, or "(no output)". One that did not succeed has a first
-  line saying how it ended (`command failed (exit 101):`, the signal that
-  ended it, the timeout, or over 50 MB printed), then the same; it is never
-  thrown, so the model can recover.
+- TL-50: Commands run through the shell, with nothing on their input. The
+  result is what the command printed: stdout, then stderr under a `[stderr]`
+  line when it printed both, or "(no output)". One that did not succeed has a
+  first line saying how it ended (`command failed (exit 101):`, the signal
+  that ended it, or over 50 MB printed), then the same; it is never thrown, so
+  the model can recover. A command is over when its shell is, whatever it left
+  behind.
 - TL-51: What a command printed is kept to 8000 characters by leaving out
   the middle, marked `…[N characters left out]…`: a quarter of the room goes
   to the start and the rest to the end, where errors and test summaries are.
   stdout and stderr each have half the room, and what one does not need goes
   to the other.
+- TL-52: A command still running after `timeout_seconds` (120 unless given,
+  at most 600) is not stopped: what it printed so far is returned, with a
+  number to ask for it by, and it goes on in the background.
+- TL-53: With `background`, that happens after one second, so one that fails
+  at once says so. At most eight run at a time.
+  `command_output(id, wait_seconds)` waits for one to end, at most so long
+  (120 unless given, at most 600, 0 to only look), and returns what it
+  printed since last asked and how it ended, if it has.
+- TL-54: `stop_command(id)` stops one, and everything it started: asked to
+  end, then made to after two seconds. So does stopping the turn, for the
+  command it is waiting on. Neither this nor TL-53 asks the user: the command
+  was approved.
+- TL-55: Whatever a turn left running is stopped when the turn ends, and when
+  navi is told to end (SIGTERM, SIGHUP). Not what a command that is over left
+  behind with `&`: that is how the user has something stay up, such as a
+  server to look at, and the model is told to keep it for that.
 
 ## write_file / edit_file
 
@@ -75,6 +92,11 @@ send anything off the machine.
   occur exactly once in an existing file. Not found, found more than once, or
   no such file returns a message saying which (and, for several, to include
   more surrounding lines), never a throw, and changes nothing.
+- TL-56: Several changes to one file in the same step are made one after
+  another, in the order given, each starting from what the one before it
+  wrote; one that is declined or fails leaves the rest to go on, and stopping
+  the turn stops those still to come. Changes to different files do not wait
+  for each other.
 - TL-38: Every change is shown as a diff before it is made: the changed lines
   marked `-` and `+`, with up to 3 unchanged lines around them. The diff is
   never cut short, and control characters in it are shown as symbols, so what

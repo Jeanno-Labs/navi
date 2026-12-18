@@ -20,7 +20,8 @@ first unless judged safe), searches the web, reads pages and drives a browser of
   neither read nor changed. Not with `--resume`.
 - `--session NAME` keeps the conversation under that name, from any directory. Not with
   `--new`.
-- `--max-steps N`: model responses per turn (default 32).
+- `--max-steps N`: model responses per turn (default 200). On the last one navi says what is
+  done and what is left.
 - `--model SPEC`: another model chain for this run (see Models).
 - `navi -h`, `navi --help` or `navi help` prints usage and what each form does.
 - `navi --version` says which navi this is. `navi update` installs the newest release, which
@@ -239,8 +240,11 @@ Whatever you asked, a command always asks (unless the allowlist names it) when i
 - looks malicious: a remote shell, running a downloaded script, a secret sent off the
   machine, `authorized_keys`, erasing shell history, deleting `.git`.
 
-Commands time out after 120 seconds. The model sees what a command printed, on stdout and
-stderr, and its exit code when it failed; past 8000 characters the middle is left out.
+A command still running after 120 seconds, or as long as the model gave it (at most 600),
+goes on in the background, where the model can wait for it or stop it; so does a server it
+starts. Whatever is still running when the answer ends is stopped. The model sees what a
+command printed, on stdout and stderr, and its exit code when it failed; past 8000
+characters the middle is left out. A command cannot ask for input.
 
 ### The allowlist
 
@@ -290,7 +294,8 @@ Undo and redo:
   sees it. `navi -p` continues it (`· continuing (N messages)`), bare `navi` starts fresh,
   `navi -r` continues it.
 - When history nears 70% of the model's context window, the older part is summarised in
-  place (`· compacted N messages`).
+  place (`· compacted N messages`). So are the earlier steps of a long answer, while it is
+  being worked on; what you asked stays as you wrote it.
 - `navi sessions` lists them, newest first, after the navi running now (in any terminal,
   tmux pane, or neosh): those waiting on you first, then those answering, then those at
   their prompt, each with how long, what it was last asked and its tmux pane.
